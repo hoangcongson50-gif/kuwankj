@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>游戏管理 · 酷玩空间</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/admin/admin.css" />
+    <script type="module" src="/admin/admin.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"><img src="/logo.svg" alt="" />酷玩空间</a><a href="/">返回游戏库 ↗</a>
+    </header>
+    <main>
+      <aside>
+        <div class="heading">
+          <h2>游戏管理</h2>
+          <button id="create">＋ 新增游戏</button>
+        </div>
+        <input id="filter" type="search" placeholder="查找游戏" aria-label="查找游戏" />
+        <div id="list"></div>
+        <p>保存在本机的 games 目录中。将改动推送到 GitHub 后，公开站点会自动更新。</p>
+      </aside>
+      <form>
+        <div class="heading">
+          <h2 id="title">新增游戏</h2>
+          <a id="preview" target="_blank" rel="noopener">查看详情 ↗</a>
+        </div>
+        <input name="editing" type="hidden" />
+        <div class="fields">
+          <label
+            >游戏名称<input name="title" required placeholder="例如 星海回声" maxlength="50"
+          /></label>
+          <label
+            >游戏 ID<input
+              name="id"
+              required
+              pattern="[a-z0-9][a-z0-9\-]{0,59}"
+              placeholder="例如 echoes-of-stars"
+              title="小写字母、数字或连字符，不能以连字符开头"
+          /></label>
+          <label>英文副标题<input name="subtitle" placeholder="可选" /></label>
+          <label>游戏分类<input name="tags" required placeholder="3D、冒险、解谜" /></label>
+          <label>发布日期<input name="date" type="date" required /></label>
+          <label
+            >首页推荐顺序<input
+              name="featured"
+              type="number"
+              min="0"
+              placeholder="数字越小越靠前，留空不推荐"
+          /></label>
+          <label class="full"
+            >一句话简介<input name="summary" placeholder="显示在推荐横幅中" maxlength="90"
+          /></label>
+          <label class="full">游戏介绍<textarea name="description" required rows="3"></textarea></label>
+          <label class="full">AI 创作提示词<textarea name="prompt" rows="4"></textarea></label>
+        </div>
+        <h3>游戏素材</h3>
+        <p>封面也用作首张截图。更新时，未重新选择的文件会保留。</p>
+        <div class="fields" id="media"></div>
+        <h3>在线游玩</h3>
+        <div class="options">
+          <label><input name="mode" type="radio" value="url" checked />在线链接</label>
+          <label><input name="mode" type="radio" value="local" />站内游戏</label>
+        </div>
+        <label id="url">游戏链接<input name="url" type="url" placeholder="https://" /></label>
+        <div id="local">
+          <p>上传单个 HTML 或选择网页游戏的构建目录。目录根部需有 index.html，只上传可公开的文件。</p>
+          <div class="fields">
+            <label>单个网页<input id="single" type="file" accept=".html,.htm" /></label>
+            <label>完整目录<input id="directory" type="file" webkitdirectory multiple /></label>
+          </div>
+          <p id="existing"></p>
+          <label><input type="checkbox" name="bundle" />自动打包站内游戏供下载</label>
+        </div>
+        <h3>项目文件</h3>
+        <label>上传 ZIP（可选，优先于自动打包）<input type="file" name="project" accept=".zip" /></label>
+        <label id="project"><input type="checkbox" name="remove-project" />移除当前 ZIP</label>
+        <footer>
+          <label><input name="hidden" type="checkbox" />暂时下架</label>
+          <output role="status"></output>
+          <button class="primary" type="submit">保存到本机</button>
+        </footer>
+      </form>
+    </main>
+  </body>
+</html>

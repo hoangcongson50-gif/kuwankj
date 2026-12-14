@@ -1,0 +1,19 @@
+{
+  "title": "森林小屋",
+  "subtitle": "Forest Cottage",
+  "summary": "在溪流边开垦一座自己的小农场。",
+  "description": "森林深处有一块等待打理的田地。点击地块播种、浇水，等待作物成熟。收获十二朵向日葵，让小屋迎来丰收。",
+  "tags": [
+    "像素",
+    "模拟经营",
+    "2D",
+    "小游戏"
+  ],
+  "prompt": "创作一款像素风田园经营小游戏。用九块农田表现播种、浇水、生长和收获的过程，搭配温暖的木屋与夏日森林。",
+  "date": "2026-12-12",
+  "featured": 3,
+  "cover": "cover.webp",
+  "icon": "icon.webp",
+  "entry": "play/index.html",
+  "bundle": true
+}

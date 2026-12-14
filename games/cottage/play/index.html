@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    森林小屋
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0a1520;
+      color: white;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      font: 16px system-ui;
+      text-align: center;
+    }
+    section {
+      position: relative;
+      z-index: 1;
+    }
+    h1 {
+      font-size: 6vmin;
+      letter-spacing: 0.15em;
+      margin: 0;
+    }
+    p {
+      margin: 1.8vh 0;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      color: white;
+      border: 0;
+    }
+    #restart {
+      border-radius: 30px;
+      background: #72f2df;
+      color: #0d1728;
+      font-weight: bold;
+      padding: 11px 24px;
+    }
+    #board {
+      margin: 3vh auto;
+      display: grid;
+      width: min(78vw, 55vh);
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25vmin;
+      padding: 2vmin;
+      border-radius: 10px;
+    }
+    #board button {
+      aspect-ratio: 1;
+      font-size: 6vmin;
+    }
+  </style>
+  <body>
+    <script>
+      const say = (text) => (document.querySelector('p').textContent = text)
+    </script>
+    <style>
+      body {
+        background: linear-gradient(#9de2f5 0 24%, #669e52 24% 30%, #477c42 30%);
+      }
+      h1 {
+        color: #264624;
+      }
+      #board {
+        background: #345035;
+        border: 6px solid #c99a53;
+      }
+      #board button {
+        background: #94603a;
+        border-radius: 3px;
+        box-shadow: inset 0 -6px #694025;
+      }
+      #board button:hover {
+        background: #b77945;
+      }
+    </style>
+    <section>
+      <h1>森林小屋</h1>
+      <p></p>
+      <div id="board"></div>
+      <button id="restart">重新种植</button>
+    </section>
+    <script>
+      let score = 0
+      const info = () => say('播种 → 浇水 → 收获　' + score + ' / 12')
+      function reset() {
+        board.replaceChildren()
+        score = 0
+        info()
+        for (let i = 0; i < 9; i++) {
+          const b = document.createElement('button')
+          let stage = 0
+          function paint() {
+            b.textContent = ['＋', '🌱', '🌿', '🌻'][stage]
+          }
+          b.onclick = () => {
+            if (score === 12 || stage === 2) return
+            stage = (stage + 1) % 4
+            if (stage === 2)
+              setTimeout(() => {
+                stage = 3
+                paint()
+              }, 2200)
+            if (stage === 0) {
+              score++
+              info()
+              if (score === 12) say('丰收啦！小屋收到了十二朵向日葵')
+            }
+            paint()
+          }
+          paint()
+          board.append(b)
+        }
+      }
+      restart.onclick = reset
+      reset()
+    </script>
+  </body>
+</html>

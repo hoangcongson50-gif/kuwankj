@@ -1,0 +1,8 @@
+node_modules/
+dist/
+logs/
+.tmp*/
+games/.save-*/
+.DS_Store
+.env*
+*.log

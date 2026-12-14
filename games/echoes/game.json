@@ -1,0 +1,24 @@
+{
+  "title": "星海回声",
+  "subtitle": "Echoes of the Stars",
+  "summary": "在失落的星球上，追寻最后一段信号。",
+  "description": "你收到了一段来自失落星球的信号。穿越云海与古老遗迹，修复散落的信标，找出信号的来源。",
+  "tags": [
+    "3D",
+    "冒险",
+    "解谜"
+  ],
+  "prompt": "制作一款第三人称科幻探索游戏。玩家扮演宇航员，在低重力星球上跳跃、滑翔，按顺序点亮三座信标，开启云海中的传送门。",
+  "date": "2026-12-10",
+  "featured": 1,
+  "cover": "cover.webp",
+  "icon": "icon.webp",
+  "banner": "banner.webp",
+  "screenshots": [
+    "ice.webp",
+    "base.webp",
+    "portal.webp"
+  ],
+  "entry": "play/index.html",
+  "bundle": true
+}

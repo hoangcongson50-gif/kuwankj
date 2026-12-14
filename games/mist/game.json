@@ -1,0 +1,19 @@
+{
+  "title": "雾夜回廊",
+  "subtitle": "Misty Corridor",
+  "summary": "迷雾深处，有人还为你留着一盏灯。",
+  "description": "古宅的灯光彼此相连。点击一扇窗，会同时改变它和上下左右相邻窗户的明暗。点亮全部窗户，找到走出回廊的路。",
+  "tags": [
+    "恐怖",
+    "解谜",
+    "2D",
+    "小游戏"
+  ],
+  "prompt": "设计雾夜古宅题材的九宫格灯光谜题。每次点击都反转目标和相邻窗户的灯光，初始状态从全亮逆推，保证可解。",
+  "date": "2026-12-11",
+  "featured": 4,
+  "cover": "cover.webp",
+  "icon": "icon.webp",
+  "entry": "play/index.html",
+  "bundle": true
+}

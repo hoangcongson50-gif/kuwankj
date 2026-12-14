@@ -1,0 +1,18 @@
+{
+  "title": "霓虹漂移",
+  "subtitle": "Neon Drift",
+  "summary": "冲过雨夜的霓虹，挑战你的极速纪录。",
+  "description": "在城市高架上穿过车流。左右切换车道避开车辆，随着速度不断提升，试着打破自己的距离纪录。",
+  "tags": [
+    "3D",
+    "竞速",
+    "小游戏"
+  ],
+  "prompt": "设计一款雨夜霓虹主题的街机竞速游戏。用透视变化表现速度，让玩家在三条车道间切换，车流逐渐加快。",
+  "date": "2026-12-13",
+  "featured": 2,
+  "cover": "cover.webp",
+  "icon": "icon.webp",
+  "entry": "play/index.html",
+  "bundle": true
+}

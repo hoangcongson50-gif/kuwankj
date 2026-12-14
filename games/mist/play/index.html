@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    雾夜回廊
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0a1520;
+      color: white;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      font: 16px system-ui;
+      text-align: center;
+    }
+    section {
+      position: relative;
+      z-index: 1;
+    }
+    h1 {
+      font-size: 6vmin;
+      letter-spacing: 0.15em;
+      margin: 0;
+    }
+    p {
+      margin: 1.8vh 0;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      color: white;
+      border: 0;
+    }
+    #restart {
+      border-radius: 30px;
+      background: #72f2df;
+      color: #0d1728;
+      font-weight: bold;
+      padding: 11px 24px;
+    }
+    #board {
+      margin: 3vh auto;
+      display: grid;
+      width: min(78vw, 55vh);
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25vmin;
+      padding: 2vmin;
+      border-radius: 10px;
+    }
+    #board button {
+      aspect-ratio: 1;
+      font-size: 6vmin;
+    }
+  </style>
+  <body>
+    <script>
+      const say = (text) => (document.querySelector('p').textContent = text)
+    </script>
+    <style>
+      body {
+        background: radial-gradient(ellipse at bottom, #345465, #07111a 75%);
+      }
+      #board {
+        background: #0b151d;
+        border: 2px solid #547080;
+      }
+      #board button {
+        background:
+          repeating-linear-gradient(90deg, transparent 0 46%, #0b151d 46% 54%, transparent 54% 100%),
+          linear-gradient(#23394b 46%, #0b151d 46% 54%, #23394b 54%);
+        border: 3px solid #405466;
+        border-radius: 44% 44% 3px 3px;
+      }
+      #board .lit {
+        background-color: #ffc063;
+        background-blend-mode: multiply, luminosity;
+        box-shadow: 0 0 22px #ffcb6888;
+        filter: brightness(2.5) sepia(1);
+      }
+    </style>
+    <section>
+      <h1>雾夜回廊</h1>
+      <p></p>
+      <div id="board"></div>
+      <button id="restart">重新开始</button>
+    </section>
+    <script>
+      let state, steps
+      function flip(i) {
+        state = state.map((v, j) =>
+          Math.abs((i % 3) - (j % 3)) + Math.abs(Math.floor(i / 3) - Math.floor(j / 3)) <= 1 ? !v : v,
+        )
+      }
+      function paint() {
+        const win = state.every(Boolean)
+        say(win ? '迷雾散去！共用了 ' + steps + ' 步' : '点亮所有窗户　·　' + steps + ' 步')
+        Array.from(board.children).forEach((b, i) => {
+          b.className = state[i] ? 'lit' : ''
+          b.disabled = win
+        })
+      }
+      for (let i = 0; i < 9; i++) {
+        const b = document.createElement('button')
+        b.setAttribute('aria-label', '窗户 ' + (i + 1))
+        b.onclick = () => {
+          steps++
+          flip(i)
+          paint()
+        }
+        board.append(b)
+      }
+      function reset() {
+        state = Array(9).fill(true)
+        steps = 0
+        ;[0, 2, 4, 7].forEach(flip)
+        paint()
+      }
+      restart.onclick = reset
+      reset()
+    </script>
+  </body>
+</html>
