@@ -71,6 +71,7 @@ function edit(g = {}) {
   previews.forEach((url) => URL.revokeObjectURL(url))
   previews = []
   current = g
+  refreshRelease()
   form.reset()
   $('output').textContent = ''
   $('#title').textContent = g.id ? '编辑游戏' : '新增游戏'
@@ -107,9 +108,12 @@ $('#filter').oninput = list
 $('#single').onchange = () => ($('#directory').value = '')
 $('#directory').onchange = () => ($('#single').value = '')
 form.onchange = mode
-form.oninput = () => (dirty = true)
+form.oninput = () => {
+  dirty = true
+  showPlan()
+}
 window.onbeforeunload = (e) => {
-  if (dirty) e.preventDefault()
+  if (dirty || busy) e.preventDefault()
 }
 function status(text, error = false) {
   $('output').textContent = text
@@ -119,6 +123,7 @@ form.onsubmit = async (e) => {
   e.preventDefault()
   const submit = $('footer button')
   submit.disabled = true
+  setBusy(true)
   try {
     const data = new FormData(form)
     if (field('mode').value === 'local') {
@@ -145,6 +150,255 @@ form.onsubmit = async (e) => {
     status(e.message, true)
   } finally {
     submit.disabled = false
+    setBusy(false)
+  }
+}
+
+let busy = false,
+  plan = null,
+  generation = 0,
+  pollTimer
+const zone = $('#dropzone')
+const publishButton = $('#publish')
+const message = $('#deploy')
+$('#copy-instructions').onclick = async () => {
+  const prompt = `请将刚做好的游戏导出成可下载的酷玩空间 ZIP 游戏包，无需登录 GitHub 或推送。
+只打包这一款游戏，ZIP 内保留一个英文小写游戏 ID 目录，用连字符分词。
+目录内必须有 game.json、横版 cover.webp、play/index.html 和 play/ 下的全部运行资源。用相对路径，确保能在子目录和不带 allow-same-origin 的 iframe 中运行。请尽量附上 icon.webp、实际游戏截图和原始 AI 创作提示词。
+game.json 示例（按实际内容替换，日期用今天，所有文件名须匹配，无素材的可选字段请删除）
+{"title":"游戏名称","subtitle":"English Title","summary":"一句话介绍","description":"玩法和操作说明","tags":["2D","小游戏"],"date":"${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}","cover":"cover.webp","icon":"icon.webp","screenshots":["shot1.webp","shot2.webp"],"prompt":"创作提示词","entry":"play/index.html","bundle":true}
+不要包含 .git、node_modules、密钥或个人资料。ZIP 不超过 100 MiB，解压后不超过 250 MiB。测试完成后请提供 ZIP 下载。`
+  try {
+    await navigator.clipboard.writeText(prompt)
+    $('#copy-instructions').textContent = '已复制，可粘贴给 AI'
+    setTimeout(() => ($('#copy-instructions').textContent = '复制给 AI 的打包提示词'), 2500)
+  } catch {
+    window.prompt('请手动复制打包提示词', prompt)
+  }
+}
+function setBusy(value) {
+  busy = value
+  $('main').inert = value
+}
+async function request(url, body) {
+  const response = await fetch(
+    url,
+    body === undefined ? {} : { method: 'POST', headers: { 'X-Editor': 'coolplay' }, body },
+  )
+  if (!response.ok) throw Error(await response.text())
+  return response.json()
+}
+function askForId(result) {
+  const modal = $('#resolve'),
+    input = $('#new-id')
+  input.value = result.id
+  $('#resolve p').textContent = result.id
+    ? '“' + result.id + '” 已存在。保留 ID 会备份并替换整款游戏，修改 ID 可另存为新游戏。'
+    : '请为《' + result.title + '》设置一个英文 ID，用于游戏网址。'
+  input.oninput = () => {
+    $('#agree').disabled = !/^[a-z0-9][a-z0-9-]{0,59}$/.test(input.value)
+    $('#agree').textContent = input.value === result.id && result.id ? '备份并替换' : '导入新游戏'
+  }
+  input.oninput()
+  return new Promise((resolve) => {
+    modal.onclose = () => resolve(modal.returnValue === 'ok' ? input.value : null)
+    modal.returnValue = ''
+    $('#cancel').onclick = () => modal.close()
+    $('#agree').onclick = () => modal.close('ok')
+    modal.showModal()
+    input.select()
+  })
+}
+async function importZip(file) {
+  if (busy || !file) return
+  if (dirty && !confirm('导入会关闭当前编辑。要放弃未保存的修改吗？')) return
+  const note = $('#import-status')
+  note.className = ''
+  note.textContent = '正在检查游戏包…'
+  setBusy(true)
+  try {
+    if (!/\.zip$/i.test(file.name) || file.size > 100 * 1024 * 1024)
+      throw Error('请选择 100 MiB 以内的 ZIP 文件。')
+    const params = new URLSearchParams({ filename: file.name })
+    let result
+    while (true) {
+      result = await request('/api/import?' + params, file)
+      if (!result.ask) break
+      const id = await askForId(result)
+      if (!id) {
+        note.textContent = '已取消导入'
+        return
+      }
+      params.set('id', id)
+      params.set('replace', id === result.id ? id : '')
+    }
+    dirty = false
+    $('#filter').value = ''
+    await load()
+    const game = games.find((g) => g.id === result.id)
+    edit(game)
+    note.textContent =
+      '《' +
+      game.title +
+      '》已导入本机，共 ' +
+      result.count +
+      ' 个文件。' +
+      (result.skipped ? '已跳过 ' + result.skipped + ' 个未引用的文件。' : '') +
+      (result.replaced ? '旧版已保存到 .coolplay-backups。' : '')
+    status('已导入，可先查看详情并试玩')
+  } catch (e) {
+    note.className = 'error'
+    note.textContent = '导入失败 · ' + e.message
+  } finally {
+    setBusy(false)
+  }
+}
+zone.onclick = () => $('#package').click()
+$('#package').onchange = (e) => {
+  importZip(e.target.files[0])
+  e.target.value = ''
+}
+zone.ondragover = (e) => {
+  e.preventDefault()
+  zone.classList.add('drag')
+}
+zone.ondragleave = () => zone.classList.remove('drag')
+zone.ondrop = (e) => {
+  e.preventDefault()
+  zone.classList.remove('drag')
+  if (e.dataTransfer.files.length !== 1) {
+    $('#import-status').textContent = '请一次导入一个游戏包。'
+    return
+  }
+  importZip(e.dataTransfer.files[0])
+}
+
+function showPlan() {
+  const count = plan?.changes.length || 0
+  publishButton.disabled = dirty || !count
+  publishButton.textContent = plan?.retry ? '重试推送' : '一键发布'
+  $('#release').classList.toggle('ready', !!count && !dirty)
+  $('#release-title').textContent = dirty
+    ? '修改后请先保存到本机'
+    : !plan
+      ? '检查发布状态…'
+      : !count
+        ? '本机没有待发布的改动'
+        : plan.retry
+          ? '上次提交等待推送'
+          : current.hidden
+            ? '将从网站下架'
+            : '已保存，等待发布'
+  $('#release-target').textContent = plan
+    ? (plan.repo || 'origin') + ' · ' + plan.branch + '  /  ' + plan.id
+    : ''
+  $('#changes').hidden = !count
+  $('#changes summary').textContent = '查看本次发布的 ' + count + ' 项变更'
+  $('#changes pre').textContent = plan?.changes.join('\n') || ''
+}
+async function refreshRelease() {
+  const seq = ++generation
+  clearTimeout(pollTimer)
+  plan = null
+  $('#changes').open = false
+  $('#release').hidden = !current.id
+  message.textContent = ''
+  message.className = ''
+  showPlan()
+  if (!current.id) return
+  try {
+    const result = await request('/api/release?id=' + encodeURIComponent(current.id))
+    if (seq !== generation) return
+    plan = result
+    showPlan()
+    const record = JSON.parse(localStorage.getItem('release-' + plan.id) || 'null')
+    if (
+      !plan.changes.length &&
+      record &&
+      record.repo === plan.repo &&
+      /^[a-f0-9]{40}$/.test(record.sha)
+    ) {
+      if (record.repo) watchDeployment(record, seq)
+      else message.textContent = '已推送 ' + record.sha.slice(0, 7)
+    }
+  } catch (e) {
+    if (seq === generation) {
+      $('#release-title').textContent = '暂时无法发布'
+      message.className = 'error'
+      message.textContent = e.message
+    }
+  }
+}
+function link(href, text) {
+  const a = document.createElement('a')
+  a.href = href
+  a.target = '_blank'
+  a.rel = 'noopener'
+  a.textContent = text
+  message.append(a)
+}
+async function watchDeployment(record, seq) {
+  const { repo, sha, id } = record
+  const runs = 'https://github.com/' + repo + '/actions'
+  message.textContent = '已推送 ' + sha.slice(0, 7) + '，等待 GitHub Pages 部署…'
+  link(runs, '部署记录 ↗')
+  try {
+    if (!record.conclusion) {
+      const resp = await fetch(
+        'https://api.github.com/repos/' +
+          repo +
+          '/actions/workflows/pages.yml/runs?head_sha=' +
+          sha +
+          '&event=push&per_page=1',
+        { cache: 'no-store', signal: AbortSignal.timeout(12000) },
+      )
+      if (!resp.ok) throw Error()
+      const run = (await resp.json()).workflow_runs[0]
+      if (seq !== generation) return
+      if (!run?.conclusion) {
+        if (Date.now() - record.time > 300000) throw Error()
+        pollTimer = setTimeout(() => watchDeployment(record, seq), 10000)
+        return
+      }
+      record.conclusion = run.conclusion
+      record.run = run.id
+      localStorage.setItem('release-' + id, JSON.stringify(record))
+    }
+    const success = record.conclusion === 'success'
+    message.className = success ? '' : 'error'
+    message.textContent = success ? 'GitHub Pages 已部署' : '代码已推送，部署未成功'
+    if (success) {
+      const [owner, name] = repo.split('/')
+      link(
+        'https://' + owner + '.github.io/' + name + '/' + (current.hidden ? '' : '#/game/' + id),
+        '打开官网 ↗',
+      )
+    }
+    link(runs + '/runs/' + Number(record.run), '查看记录 ↗')
+  } catch {
+    if (seq !== generation) return
+    message.textContent = '已推送，暂时无法确认部署结果。'
+    link(runs, '查看部署记录 ↗')
+  }
+}
+publishButton.onclick = async () => {
+  if (!plan || dirty || busy || !plan.changes.length) return
+  setBusy(true)
+  const { id, stamp } = plan
+  message.className = ''
+  message.textContent = '正在同步、构建并推送《' + current.title + '》…'
+  publishButton.disabled = true
+  try {
+    const record = await request('/api/publish', JSON.stringify({ id, stamp }))
+    localStorage.setItem('release-' + id, JSON.stringify({ ...record, time: Date.now() }))
+    await load()
+    edit(games.find((g) => g.id === id))
+  } catch (e) {
+    await refreshRelease()
+    message.className = 'error'
+    message.textContent = e.message
+  } finally {
+    setBusy(false)
   }
 }
 try {

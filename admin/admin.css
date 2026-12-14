@@ -188,3 +188,130 @@ output.error {
     grid-template-columns: 1fr;
   }
 }
+#dropzone {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  background: #132425;
+  border: 1px dashed #42736f;
+  border-radius: 14px;
+  padding: 23px 10px;
+  color: var(--mint);
+}
+#dropzone svg {
+  width: 25px;
+  height: 25px;
+  margin-bottom: 4px;
+}
+#dropzone:is(:hover, .drag) {
+  background: #183233;
+  border-color: var(--mint);
+}
+#dropzone small {
+  font-size: 13px;
+  margin: 0;
+}
+#copy-instructions {
+  display: block;
+  margin: 12px auto;
+  color: var(--mint);
+  font-size: 13px;
+}
+#filter {
+  margin-top: 18px;
+}
+#import-status,
+#deploy {
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  color: var(--mint);
+}
+#import-status:not(:empty),
+#deploy:not(:empty) {
+  margin-top: 10px;
+}
+#deploy a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-left: 10px;
+}
+#deploy.error,
+#import-status.error,
+.error {
+  color: #ffae93;
+}
+#release {
+  margin: 0 0 26px;
+  background: #10161c;
+  border-radius: 12px;
+  padding: 16px 18px;
+  border: 1px solid #2e3c46;
+}
+#release.ready {
+  background: #112426;
+  border-color: #305450;
+}
+.release-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.release-row > div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.release-row button {
+  font-size: 15px;
+  min-width: 0;
+  padding: 11px 20px;
+  border-radius: 9px;
+}
+#publish:disabled {
+  background: #242f36;
+  color: #9daeb8;
+  cursor: default;
+}
+#changes {
+  color: #adc3ce;
+  font-size: 13px;
+  margin-top: 12px;
+}
+#changes summary {
+  cursor: pointer;
+}
+#changes pre {
+  padding: 10px;
+  background: #0d151b;
+  line-height: 1.8;
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#resolve {
+  width: min(440px, 92%);
+  padding: 26px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#resolve .release-row {
+  margin-top: 20px;
+}
+main[inert] {
+  cursor: wait;
+}
+@media (max-width: 520px) {
+  #publish {
+    width: 100%;
+  }
+  #release {
+    padding: 14px;
+  }
+  #release-target {
+    font-size: 12px;
+  }
+}

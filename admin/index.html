@@ -19,15 +19,47 @@
           <h2>游戏管理</h2>
           <button id="create">＋ 新增游戏</button>
         </div>
+        <input hidden id="package" type="file" accept=".zip,application/zip" />
+        <button id="dropzone">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" />
+          </svg>
+          <strong>导入游戏 ZIP</strong>
+          <small>点击选择或拖到这里 · 包含 game.json</small>
+        </button>
+        <button id="copy-instructions">复制给 AI 的打包提示词</button>
+        <div id="import-status" role="status"></div>
         <input id="filter" type="search" placeholder="查找游戏" aria-label="查找游戏" />
         <div id="list"></div>
-        <p>保存在本机的 games 目录中。将改动推送到 GitHub 后，公开站点会自动更新。</p>
+        <p>导入后先在本机试玩。发布只提交选中游戏的目录，包含下架内容。请确认文件可以公开。</p>
       </aside>
       <form>
         <div class="heading">
           <h2 id="title">新增游戏</h2>
           <a id="preview" target="_blank" rel="noopener">查看详情 ↗</a>
         </div>
+        <section id="release" hidden>
+          <div class="release-row">
+            <div>
+              <strong id="release-title">检查发布状态…</strong>
+              <small id="release-target"></small>
+            </div>
+            <button type="button" class="primary" id="publish" disabled>一键发布</button>
+          </div>
+          <details id="changes" hidden>
+            <summary></summary>
+            <pre></pre>
+          </details>
+          <div id="deploy" role="status"></div>
+        </section>
         <input name="editing" type="hidden" />
         <div class="fields">
           <label
@@ -76,7 +108,9 @@
           <label><input type="checkbox" name="bundle" />自动打包站内游戏供下载</label>
         </div>
         <h3>项目文件</h3>
-        <label>上传 ZIP（可选，优先于自动打包）<input type="file" name="project" accept=".zip" /></label>
+        <label
+          >供玩家下载的项目 ZIP（可选，优先于自动打包）<input type="file" name="project" accept=".zip"
+        /></label>
         <label id="project"><input type="checkbox" name="remove-project" />移除当前 ZIP</label>
         <footer>
           <label><input name="hidden" type="checkbox" />暂时下架</label>
@@ -85,5 +119,14 @@
         </footer>
       </form>
     </main>
+    <dialog id="resolve">
+      <h2>确认游戏 ID</h2>
+      <p></p>
+      <label>游戏 ID<input id="new-id" placeholder="小写英文、数字和连字符" maxlength="60" /></label>
+      <div class="release-row">
+        <button id="cancel">取消</button>
+        <button class="primary" id="agree">导入</button>
+      </div>
+    </dialog>
   </body>
 </html>

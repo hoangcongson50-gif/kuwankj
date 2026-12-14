@@ -10,7 +10,8 @@
     "test:preview": "npm run build && node tests/preview.mjs"
   },
   "dependencies": {
-    "fflate": "^0.8.4"
+    "fflate": "^0.8.4",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0"

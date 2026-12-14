@@ -6,3 +6,4 @@ games/.save-*/
 .DS_Store
 .env*
 *.log
+.coolplay-backups/

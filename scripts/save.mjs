@@ -23,11 +23,7 @@ export function save(form, root = 'games') {
   const exists = fs.existsSync(dir)
   if (exists && get('editing') !== id) throw Error('这个 ID 已被使用，请换一个')
   if (!exists && get('editing')) throw Error('找不到原游戏')
-  const temp = fs.mkdtempSync(path.join(root, '.save-'))
-  const stage = path.join(temp, 'new'),
-    backup = path.join(temp, 'old')
-  let committed = false
-  try {
+  return installGame(root, id, exists, (stage) => {
     if (exists) fs.cpSync(dir, stage, { recursive: true })
     else fs.mkdirSync(stage)
     const g = exists
@@ -84,8 +80,26 @@ export function save(form, root = 'games') {
       g.project = write('project.zip', project)
     }
     g.bundle = !!g.entry && form.has('bundle') && !g.project
+    return g
+  })
+}
+
+export function installGame(root, id, exists, prepare, keepBackup = false) {
+  if (!validId(id)) throw Error('游戏 ID 不正确')
+  const dir = path.join(root, id)
+  if (exists && fs.lstatSync(dir).isSymbolicLink()) throw Error('不能替换链接目录')
+  const temp = fs.mkdtempSync(path.join(root, '.save-'))
+  const stage = path.join(temp, 'new'),
+    backup = path.join(temp, 'old')
+  let committed = false
+  try {
+    const g = prepare(stage)
     check(g, stage)
     fs.writeFileSync(path.join(stage, 'game.json'), JSON.stringify(g, null, 2) + '\n')
+    if (exists && keepBackup) {
+      const copy = path.join(root, '..', '.coolplay-backups', id + '-' + Date.now())
+      fs.cpSync(dir, copy, { recursive: true, errorOnExist: true, force: false })
+    }
     if (exists) renameFolder(dir, backup)
     try {
       renameFolder(stage, dir)
