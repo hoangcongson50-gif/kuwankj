@@ -10,11 +10,48 @@
 
 ### 从 Arena 等 AI 导入 ZIP
 
-1. 点击后台的「复制给 AI 的上架提示词」，发给制作游戏的 AI。等它把上架文件写入项目的 `coolplay/<游戏ID>/`，再点 Arena 右上角的 **Download** 下载整个项目。AI 无需另建 ZIP 或登录 GitHub。
-2. 拖到「导入游戏 ZIP」或点击选取。后台校验后直接保存到本机并打开新游戏，点「查看详情」可以试玩。若修改了信息，请先「保存到本机」。
+1. 点击「复制给 AI 的上架提示词」。让 AI 在源码根目录新建 `coolplay/`，只写入介绍和素材。游戏 ID 直接填入 `coolplay/game.json` 的 id 字段。点 Arena 右上角的 **Download** 下载整个项目，无需让 AI 编译、压缩或推送。
+2. 如果希望玩家下载完整的原始 ZIP，请先勾选「提供源码下载」。默认关闭。拖入 ZIP 后，后台在本机编译前端并打开游戏信息。点击「查看详情」试玩，再按需修改和保存。没有上架资料的常规 Vite 源码也可导入，后台会从网页标题和 ZIP 文件名预填信息，发布前请换掉临时封面并补充说明。
 3. 展开「查看本次发布的变更」，确认可以公开后点「一键发布」。后台通过本机 Git 推送选中游戏的整个目录，其他游戏不会随同提交。等 GitHub Pages 显示已部署，再点「打开官网」分享。
 
-后台会从项目 ZIP 中读取 `coolplay/<游戏ID>/game.json` 和对应素材，跳过外层开发源码。请保留下载的原包，自动生成的玩家下载包只包含 `play/`。若下载文件只有 React 或 TypeScript 源码，需先让 AI 在项目内生成静态网页。
+#### 源码项目
+
+```text
+index.html
+package.json
+src/
+public/                 可选
+coolplay/
+├── game.json
+├── cover.webp
+├── icon.webp           可选
+├── banner.webp         可选
+└── screenshots/        可选
+    └── 01.webp
+```
+
+例如 `coolplay/game.json` 可以这样写。素材路径相对于该文件，文件名大小写必须一致。日期留空时使用导入日期。
+
+```json
+{
+  "id": "cloud-garden",
+  "title": "云上花园",
+  "tags": ["2D", "小游戏"],
+  "description": "点击花盆播种，用雨滴浇花。",
+  "cover": "cover.webp",
+  "screenshots": ["screenshots/01.webp"]
+}
+```
+
+本机 Node.js 24 的独立进程用 WebAssembly 读取虚拟项目，生成 `play/`。编译过程使用本站锁定的依赖版本，不安装来包依赖、不执行项目脚本或配置文件。进程限制文件权限，120 秒超时，编译失败不会替换旧游戏。该机制不提供虚拟机级隔离。试玩时浏览器会执行游戏代码，请只导入可信来源。
+
+- 支持标准 HTML、JS、TS、React JSX/TSX、常用 Tailwind 4 类名、`@/` 指向 src 的别名、相对导入的图片及 public 静态文件。支持的库包括 React、React DOM、Three.js、Matter.js、Howler、Zustand、Lucide React、clsx 和 tailwind-merge。静态资源尽量用相对路径或模块导入。
+- 需要自定义 Vite 插件、服务器、特殊环境变量或其他依赖的游戏请使用预编译包或在线链接。请实际试玩确认画面、资源和交互正常。
+- 勾选源码下载时，发布会将完整原包作为 `project.zip` 写入公开仓库，包含开发文件和素材。请先检查其中没有私人信息或密钥。可以在表单中移除 ZIP 并保存，再发布。运行所需的网页和资源始终会公开。
+
+#### 已构建游戏包
+
+旧的 `coolplay/<游戏ID>/game.json` 配合 `play/` 仍可导入，直接使用已生成的网页。
 
 每个包只放一款游戏。也支持以下布局，示例中的 `game.json` 字段见下方。游戏 ID 优先使用配置内的 id，其次是所在目录名或 ZIP 文件名。
 

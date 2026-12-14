@@ -33,8 +33,12 @@
             <path d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" />
           </svg>
           <strong>导入游戏 ZIP</strong>
-          <small>点击选择或拖到这里 · 包含 game.json</small>
+          <small>Arena 源码自动编译 · 兼容已构建游戏</small>
         </button>
+        <label class="source-option">
+          <input id="share-source" type="checkbox" />
+          <span>提供源码下载<small>发布时会公开完整的 Arena 原始 ZIP</small></span>
+        </label>
         <button id="copy-instructions">复制给 AI 的上架提示词</button>
         <div id="import-status" role="status"></div>
         <input id="filter" type="search" placeholder="查找游戏" aria-label="查找游戏" />
@@ -54,6 +58,7 @@
             </div>
             <button type="button" class="primary" id="publish" disabled>一键发布</button>
           </div>
+          <small id="source-notice" hidden>本次发布包含完整源码 ZIP，所有人均可下载。</small>
           <details id="changes" hidden>
             <summary></summary>
             <pre></pre>

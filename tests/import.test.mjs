@@ -108,3 +108,78 @@ test('拒绝越界路径、损坏包、重复文件、多游戏与错误元数�
   }
   assert.deepEqual(fs.readdirSync(dir), [])
 })
+
+function arena(extra = {}, prefix = 'arena/') {
+  const source = {
+    'index.html':
+      '<title>云上跳跃</title><div id="root"></div><script type="module" src="/src/main.tsx"></script>',
+    'package.json': JSON.stringify({ scripts: { preinstall: 'exit 1', build: 'exit 1' } }),
+    'vite.config.ts': 'throw new Error("must not execute")',
+    'src/main.tsx':
+      'import {createRoot} from "react-dom/client";import {App} from "@/App";import "./index.css";createRoot(document.getElementById("root")!).render(<App />)',
+    'src/App.tsx':
+      'import image from "./art.png";export function App(){return <img className="flex" src={image}/>}',
+    'src/index.css': '@import "tailwindcss";',
+    'src/art.png': 'test image',
+    'public/extra.dat': 'public',
+    'coolplay/game.json': JSON.stringify({ ...manifest, id: 'sky-hop' }),
+    'coolplay/cover.webp': 'test cover',
+    'coolplay/截图/一.png': 'test screenshot',
+    ...extra,
+  }
+  return Buffer.from(
+    zipSync(
+      Object.fromEntries(
+        Object.entries(source)
+          .filter(([, data]) => data !== null)
+          .map(([name, data]) => [prefix + name, Buffer.from(data)]),
+      ),
+    ),
+  )
+}
+test('源码编译忽略上传的构建脚本，处理 React、TSX、Tailwind、别名及静态资源', async (t) => {
+  const dir = root(t)
+  const data = arena()
+  const result = await importGame(data, { filename: 'raw.zip', shareSource: true }, dir)
+  assert.equal(result.compiled, true)
+  assert.equal(result.id, 'sky-hop')
+  const game = path.join(dir, result.id)
+  assert.ok(fs.readFileSync(path.join(game, 'project.zip')).equals(data))
+  const read = (name) => fs.readFileSync(path.join(game, 'play', name), 'utf8')
+  assert.match(read('index.html'), /src="\.\/app0\.js"/)
+  assert.doesNotMatch(read('index.html'), /main\.tsx/)
+  assert.match(read('app0.css'), /\.flex\s*\{/)
+  assert.match(read('app0.js'), /assets\/art-/)
+  assert.equal(read('extra.dat'), 'public')
+  assert.equal(catalog(dir)[0].project, 'project.zip')
+  assert.ok(!fs.existsSync(path.join(game, 'play/src')))
+  const broken = arena({ 'src/main.tsx': 'import "unlisted-package"' })
+  await assert.rejects(importGame(broken, { replace: 'sky-hop' }, dir), /unlisted-package/)
+  assert.ok(fs.readFileSync(path.join(game, 'project.zip')).equals(data))
+})
+test('缺少上架资料可导入临时信息，默认不上传原包', async (t) => {
+  const dir = root(t)
+  const result = await importGame(
+    arena({ 'coolplay/game.json': null }, ''),
+    { filename: 'abc.zip' },
+    dir,
+  )
+  assert.equal(result.fallback, true)
+  assert.equal(catalog(dir)[0].title, '云上跳跃')
+  assert.equal(catalog(dir)[0].id, 'abc')
+  assert.ok(!fs.existsSync(path.join(dir, 'abc/project.zip')))
+})
+test('拒绝危险源码路径、敏感原包、未知依赖及编译错误，不写入半成品', async (t) => {
+  const dir = root(t)
+  await assert.rejects(importGame(arena({ '.env': 'secret' }), { shareSource: true }, dir), /不宜公开/)
+  await assert.rejects(importGame(arena({ 'src/main.tsx': 'import "../../file"' }), {}, dir), /项目外/)
+  await assert.rejects(importGame(arena({ 'src/main.tsx': 'const a = ;' }), {}, dir))
+  assert.deepEqual(fs.readdirSync(dir), [])
+})
+test('原生 HTML 项目可使用 coolplay/game.json，保留内联脚本和资源', async (t) => {
+  const dir = root(t)
+  const data = arena({ 'package.json': null, 'index.html': '<script>window.ready=true</script>' })
+  const result = await importGame(data, {}, dir)
+  assert.equal(result.id, 'sky-hop')
+  assert.match(fs.readFileSync(path.join(dir, 'sky-hop/play/index.html'), 'utf8'), /window.ready=true/)
+})

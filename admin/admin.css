@@ -212,6 +212,23 @@ output.error {
   font-size: 13px;
   margin: 0;
 }
+.source-option {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin: 16px 0 14px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.source-option small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+#source-notice {
+  color: #ffca8e;
+  line-height: 1.5;
+  margin-top: 10px;
+}
 #copy-instructions {
   display: block;
   margin: 12px auto;

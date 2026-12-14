@@ -162,17 +162,15 @@ const zone = $('#dropzone')
 const publishButton = $('#publish')
 const message = $('#deploy')
 $('#copy-instructions').onclick = async () => {
-  const prompt = `请直接在当前 Arena 项目中为这款游戏准备「酷玩空间」上架文件。我会自己点击右上角 Download 下载整个项目。无需创建 ZIP、提供下载链接或推送 GitHub。
+  const prompt = `请在当前 Arena 游戏项目的根目录新建 coolplay/，只准备「酷玩空间」上架信息和图片。保留原有源码、index.html 和预览功能。我会自己点 Download 下载完整项目，后台会编译。无需另建游戏 ID 目录、编译网页、打包 ZIP 或推送 GitHub。
 
-保留原有源码和预览功能。在项目根目录新建 coolplay/<游戏ID>/，ID 用小写英文和连字符，例如 aerial-etude。请把以下文件实际写入项目文件树，确保下载时能一起带走。
+请把以下内容实际写入文件树：
+1. coolplay/cover.webp 为必需的横版封面，建议 2:1。另请制作方形 icon.webp、横幅 banner.webp，并把 2～4 张真实游玩截图放进 coolplay/screenshots/。
+2. coolplay/game.json 参考下方格式。id 用小写英文、数字和连字符，更新时保持不变。请填写真实的游戏介绍和操作方法，保留原始创作提示词。图片路径相对 coolplay/，删除未提供的可选字段，不要编造截图或提示词。
 
-1. play/index.html 和全部运行资源。若使用 React、Vite 或 TypeScript，请将编译后的静态网页输出到 play/，资源使用相对路径。网页须可在子目录独立运行，无需开发服务器。
-2. 横版封面 cover.webp（建议 2:1）、方形图标 icon.webp 和 2～4 张真实游玩截图。无法截图时请说明，勿虚构图片或引用不存在的文件。
-3. game.json。按实际游戏填写下方示例，保留原始创作提示词，删除缺少素材的可选字段，文件路径相对于 game.json。
+{"id":"my-game","title":"游戏名称","subtitle":"English Title","summary":"一句话介绍","description":"玩法和操作说明","tags":["2D","小游戏"],"date":"${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}","cover":"cover.webp","icon":"icon.webp","banner":"banner.webp","screenshots":["screenshots/01.webp","screenshots/02.webp"],"prompt":"创作提示词"}
 
-{"title":"游戏名称","subtitle":"English Title","summary":"一句话介绍","description":"玩法和操作说明","tags":["2D","小游戏"],"date":"${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}","cover":"cover.webp","icon":"icon.webp","screenshots":["shot1.webp","shot2.webp"],"prompt":"创作提示词","entry":"play/index.html","bundle":true}
-
-请检查 play/index.html 能在不带 allow-same-origin 的 iframe 中启动，存储不可用时仍能游玩。完成后告诉我生成的目录、测试结果和未完成项即可。`
+请核对文件名及大小写，完成后列出生成的文件和缺少的素材即可。`
   try {
     await navigator.clipboard.writeText(prompt)
     $('#copy-instructions').textContent = '已复制，可粘贴给 AI'
@@ -219,15 +217,27 @@ async function importZip(file) {
   if (dirty && !confirm('导入会关闭当前编辑。要放弃未保存的修改吗？')) return
   const note = $('#import-status')
   note.className = ''
+  const start = performance.now()
   note.textContent = '正在检查游戏包…'
+  let timer
   setBusy(true)
   try {
     if (!/\.zip$/i.test(file.name) || file.size > 100 * 1024 * 1024)
       throw Error('请选择 100 MiB 以内的 ZIP 文件。')
-    const params = new URLSearchParams({ filename: file.name })
+    const params = new URLSearchParams({
+      filename: file.name,
+      shareSource: $('#share-source').checked ? '1' : '0',
+    })
     let result
     while (true) {
+      timer = setInterval(
+        () =>
+          (note.textContent =
+            '正在处理游戏包，源码会自动编译… ' + Math.floor((performance.now() - start) / 1000) + ' 秒'),
+        1000,
+      )
       result = await request('/api/import?' + params, file)
+      clearInterval(timer)
       if (!result.ask) break
       const id = await askForId(result)
       if (!id) {
@@ -248,13 +258,17 @@ async function importZip(file) {
       '》已导入本机，共 ' +
       result.count +
       ' 个文件。' +
+      (result.compiled ? '编译用时 ' + (result.compileMs / 1000).toFixed(2) + ' 秒。' : '') +
+      (result.fallback ? '未找到上架资料，已使用临时封面。请补充介绍、分类和图片。' : '') +
+      (result.shared ? '已保留原始源码 ZIP。' : '') +
       (result.skipped ? '已跳过 ' + result.skipped + ' 个未引用的文件。' : '') +
       (result.replaced ? '旧版已保存到 .coolplay-backups。' : '')
-    status('已导入，可先查看详情并试玩')
+    status(result.compiled ? '编译完成，请查看详情并试玩' : '已导入，可先查看详情并试玩')
   } catch (e) {
     note.className = 'error'
     note.textContent = '导入失败 · ' + e.message
   } finally {
+    clearInterval(timer)
     setBusy(false)
   }
 }
@@ -280,6 +294,7 @@ zone.ondrop = (e) => {
 
 function showPlan() {
   const count = plan?.changes.length || 0
+  $('#source-notice').hidden = !count || current.project !== 'project.zip'
   publishButton.disabled = dirty || !count
   publishButton.textContent = plan?.retry ? '重试推送' : '一键发布'
   $('#release').classList.toggle('ready', !!count && !dirty)

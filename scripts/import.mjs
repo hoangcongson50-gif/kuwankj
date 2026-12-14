@@ -4,6 +4,7 @@ import { crc32 } from 'node:zlib'
 import { fromBufferPromise } from 'yauzl'
 import { safeFile, validId } from './catalog.mjs'
 import { installGame } from './save.mjs'
+import { compileGame } from './compiler.mjs'
 
 const MiB = 1024 * 1024
 const invalid = '请使用酷玩空间游戏包，包含 game.json、封面和 play/index.html 或在线链接。'
@@ -59,7 +60,11 @@ function metadata(data) {
   return g
 }
 
-export async function importGame(data, { filename = '', id = '', replace = '' } = {}, root = 'games') {
+export async function importGame(
+  data,
+  { filename = '', id = '', replace = '', shareSource = false } = {},
+  root = 'games',
+) {
   if (!data?.length || data.length > 100 * MiB) throw Error('请选择不超过 100 MiB 的 ZIP 包')
   const zip = await fromBufferPromise(data, { strictFileNames: true }).catch(() => {
     throw Error('无法打开 ZIP，请检查文件是否完整')
@@ -87,8 +92,28 @@ export async function importGame(data, { filename = '', id = '', replace = '' } 
         throw Error('解压后总大小不能超过 250 MiB，单个文件须小于 100 MiB')
       entries.set(name, entry)
     }
-    // Arena exports the whole source tree. Only read the dedicated release folder
-    // when present, even if the development project has its own game.json.
+    const sourceRoots = [...entries.keys()]
+      .filter((name) => /^(?:[^/]+\/)?index\.html$/.test(name))
+      .map((name) => name.slice(0, -10))
+      .filter(
+        (prefix) =>
+          entries.has(prefix + 'coolplay/game.json') ||
+          (entries.has(prefix + 'package.json') && !entries.has(prefix + 'game.json')),
+      )
+    const source = sourceRoots.find((prefix) => entries.has(prefix + 'coolplay/game.json'))
+    const legacy = [...entries.keys()].some((k) => /(?:^|\/)coolplay\/[^/]+\/game\.json$/.test(k))
+    if (source !== undefined || (!legacy && sourceRoots.length)) {
+      if (sourceRoots.length > 1) throw Error('找到多个网页项目，请一次导入一款游戏')
+      return await importSource(
+        zip,
+        entries,
+        sourceRoots[0],
+        data,
+        { filename, id, replace, shareSource },
+        root,
+      )
+    }
+    // Backward compatibility for packages containing a precompiled play/ directory.
     const releases = [...entries.keys()].filter((name) =>
       /(?:^|\/)coolplay\/[^/]+\/game\.json$/.test(name),
     )
@@ -104,7 +129,7 @@ export async function importGame(data, { filename = '', id = '', replace = '' } 
       .sort((a, b) => a.length - b.length)
     if (!manifests.length) {
       if ([...entries.keys()].some((name) => /(^|\/)package\.json$/.test(name)))
-        throw Error('仅找到项目源码。请将后台的上架提示词发给 AI，生成上架目录后再点 Download。')
+        throw Error('源码项目缺少根目录 index.html。请提供完整前端项目，或预编译的 play/ 游戏包。')
       throw Error(invalid)
     }
     for (const name of entries.keys()) safeFile(name)
@@ -160,5 +185,103 @@ export async function importGame(data, { filename = '', id = '', replace = '' } 
     return { id, replaced: exists, count: selected.size + 1, skipped: entries.size - selected.size - 1 }
   } finally {
     zip.close()
+  }
+}
+
+// A fresh project is compiled on every import. No compiler output is installed until
+// the metadata, asset references and the entire build have passed validation.
+async function importSource(zip, entries, prefix, original, options, root) {
+  const start = performance.now()
+  const share = options.shareSource === true || options.shareSource === '1'
+  const unsafe =
+    /(^|\/)(?:\.env[^/]*|\.git|\.npmrc|\.netrc|\.ssh|node_modules|id_rsa|id_ed25519)(?:\/|$)|\.(?:pem|key|pfx|p12|log)$/i
+  const source = new Map(),
+    selected = new Map()
+  const manifest = entries.get(prefix + 'coolplay/game.json')
+  const fallback = !manifest
+  const entry = entries.get(prefix + 'index.html')
+  if (entry.uncompressedSize > 16 * MiB || manifest?.uncompressedSize > MiB)
+    throw Error('入口 HTML 或上架信息过大')
+  const html = await read(zip, entry)
+  let g
+  if (manifest) {
+    g = metadata(await read(zip, manifest))
+    if (g.url || g.project || g.entry !== 'play/index.html')
+      throw Error('源码上架只需描述游戏和素材，请删除 url、project 与自定义 entry')
+  } else {
+    const title =
+      html
+        .toString()
+        .match(/<title[^>]*>([^<]{1,150})<\/title>/i)?.[1]
+        .trim() || '未命名游戏'
+    g = metadata(
+      Buffer.from(JSON.stringify({ title, description: title, tags: ['小游戏'], cover: 'cover.webp' })),
+    )
+    selected.set('cover.webp', fs.readFileSync(new URL('../site/avatar.webp', import.meta.url)))
+  }
+  const stem = path
+    .basename(options.filename)
+    .replace(/\.zip$/i, '')
+    .toLowerCase()
+  const id = options.id.trim() || g.id || stem || prefix.split('/')[0]
+  delete g.id
+  if (!validId(id)) return { ask: true, id: '', title: g.title }
+  const exists = fs.existsSync(path.join(root, id))
+  if (exists && options.replace !== id) return { ask: true, id, title: g.title }
+  if (!fallback) {
+    for (const name of new Set([g.cover, g.icon, g.banner, ...(g.screenshots || [])].filter(Boolean))) {
+      const asset = entries.get(prefix + 'coolplay/' + safeFile(name))
+      if (!asset || name.startsWith('play/') || !asset.uncompressedSize)
+        throw Error('请检查 coolplay/' + name + ' 是否存在且大小写一致')
+      selected.set(name, await read(zip, asset))
+    }
+  }
+  for (const [key, file] of entries) {
+    if (unsafe.test(key)) {
+      if (share) throw Error('发现不宜公开的文件 ' + key + '。请清理源码或关闭「提供源码下载」。')
+      continue
+    }
+    if (!key.startsWith(prefix)) continue
+    const name = key.slice(prefix.length)
+    if (/^(coolplay|dist|build|coverage)\//.test(name) || /(^|\/)\.[^/]+/.test(name)) continue
+    safeFile(name)
+    if (name === 'package-lock.json' || name === 'yarn.lock' || name === 'pnpm-lock.yaml') continue
+    if (name === 'index.html') source.set(name, html)
+    else source.set(name, await read(zip, file))
+  }
+  const begin = performance.now()
+  const output = await compileGame(source)
+  const compileMs = Math.round(performance.now() - begin)
+  for (const [key, bytes] of output) selected.set('play/' + key, bytes)
+  g.bundle = false
+  if (share) {
+    if (original.length >= 100 * MiB) throw Error('向仓库上传的源码 ZIP 必须小于 100 MiB')
+    g.project = 'project.zip'
+    selected.set(g.project, original)
+  }
+  installGame(
+    root,
+    id,
+    exists,
+    (stage) => {
+      fs.mkdirSync(stage)
+      for (const [file, bytes] of selected) {
+        const target = path.join(stage, safeFile(file))
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        fs.writeFileSync(target, bytes, { flag: 'wx' })
+      }
+      return g
+    },
+    true,
+  )
+  return {
+    id,
+    replaced: exists,
+    count: selected.size + 1,
+    compiled: true,
+    compileMs,
+    elapsedMs: Math.round(performance.now() - start),
+    fallback,
+    shared: share,
   }
 }

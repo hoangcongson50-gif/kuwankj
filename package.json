@@ -10,8 +10,21 @@
     "test:preview": "npm run build && node tests/preview.mjs"
   },
   "dependencies": {
+    "clsx": "^2.1.1",
+    "enhanced-resolve": "^5.27.2",
+    "esbuild-wasm": "^0.28.2",
     "fflate": "^0.8.4",
-    "yauzl": "^3.4.0"
+    "howler": "^2.2.4",
+    "lucide-react": "^1.91.0",
+    "matter-js": "^0.20.0",
+    "parse5": "^8.1.1",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "tailwind-merge": "^3.4.0",
+    "tailwindcss": "^4.1.17",
+    "three": "^0.187.0",
+    "yauzl": "^3.4.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0"
