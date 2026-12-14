@@ -52,6 +52,7 @@ export function catalog(root = 'games', all = false) {
       const g = JSON.parse(fs.readFileSync(path.join(dir, 'game.json'), 'utf8').replace(/^\uFEFF/, ''))
       if (g.hidden && !all) continue
       check(g, dir)
+      if (all && g.entry) g.playCount = files(path.join(dir, 'play')).length
       result.push({ ...g, id, ...(!all && g.bundle ? { project: 'source.zip' } : {}) })
     } catch (e) {
       throw Error(id + ' / ' + e.message)

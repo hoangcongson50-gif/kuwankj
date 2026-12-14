@@ -146,6 +146,86 @@ input {
   margin-top: 12px;
   display: block;
 }
+#existing,
+#pending {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-radius: 12px;
+  background: #112426;
+  border: 1px solid #305450;
+  padding: 16px 18px;
+  color: var(--mint);
+}
+#existing svg {
+  width: 27px;
+  height: 27px;
+}
+#existing div {
+  flex: 1 1 220px;
+  line-height: 1.5;
+}
+#existing a,
+#pending button {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--mint);
+}
+#replace,
+#downloads {
+  margin-top: 18px;
+}
+#replace summary,
+#downloads summary {
+  color: #c5d2db;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px 0;
+}
+#downloads {
+  border-top: 1px solid #303a44;
+  padding-top: 16px;
+}
+#downloads small {
+  float: right;
+  margin: 0;
+  font-size: 14px;
+}
+#bundle {
+  display: block;
+  margin-bottom: 18px;
+}
+#pending {
+  margin-top: 14px;
+  background: #271f18;
+  color: #ffca8e;
+  border-color: #554530;
+}
+#pending span {
+  font-size: 14px;
+}
+#replace summary:hover,
+#downloads summary:hover {
+  color: var(--mint);
+}
+details[open] > :not(summary) {
+  animation: reveal 0.22s ease-out;
+}
+footer {
+  z-index: 1;
+}
+@media (max-width: 520px) {
+  header .brand {
+    font-size: 18px;
+  }
+  header .brand img {
+    width: 40px;
+  }
+  header > a:last-child {
+    font-size: 13px;
+  }
+}
 footer {
   display: flex;
   align-items: center;

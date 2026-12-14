@@ -3,6 +3,7 @@ const main = $('main'),
   dialog = $('dialog'),
   search = $('input')
 const paths = {
+  pause: '<path stroke-width="3" d="M8 5v14M16 5v14"/>',
   search: '<circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5"/>',
   back: '<path d="M21 12H3m8-8-8 8 8 8"/>',
   right: '<path d="m9 5 7 7-7 7"/>',
@@ -41,6 +42,8 @@ $('.search span').innerHTML = icon('search')
 let games = [],
   featured = [],
   slide = 0,
+  paused = matchMedia('(prefers-reduced-motion: reduce)').matches,
+  cleanup,
   timer
 function toast(text) {
   $('#toast').textContent = text
@@ -77,15 +80,35 @@ function cards(list) {
         .join('')}</div>`
     : '<div class="empty">暂无匹配的游戏<a href="#/">回到推荐</a></div>'
 }
+function swipe(element, move) {
+  let start
+  element.ontouchstart = (e) => {
+    start = e.touches.length === 1 ? e.touches[0] : null
+  }
+  element.ontouchend = (e) => {
+    if (!start) return
+    const end = e.changedTouches[0],
+      dx = end.clientX - start.clientX
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(end.clientY - start.clientY) * 1.5) {
+      if (e.cancelable) e.preventDefault()
+      move(dx > 0 ? -1 : 1)
+    }
+    start = null
+  }
+}
 function hero() {
-  const g = featured[slide]
-  const controls =
-    featured.length > 1
-      ? `<div class="controls">
-    <div class="dots">${featured.map((item, i) => `<button aria-label="推荐游戏 ${i + 1}" aria-pressed="${i === slide}"></button>`).join('')}</div>
-    ${arrow('left', '上一个推荐')}${arrow('right', '下一个推荐')}</div>`
-      : ''
-  $('.hero').innerHTML = `
+  const box = $('.hero')
+  function draw() {
+    const g = featured[slide]
+    const old = box.querySelector('.slide')
+    if (old) {
+      old.inert = true
+      old.classList.add('leaving')
+      setTimeout(() => old.remove(), 600)
+    }
+    const panel = document.createElement('div')
+    panel.className = 'slide'
+    panel.innerHTML = `
     <a href="${route(g.id)}" class="art ${g.banner ? 'panorama' : ''}" aria-label="查看${esc(g.title)}详情"><img src="${asset(g, g.banner || g.cover)}" alt=""></a>
     <div class="intro">
       <div class="pick">${icon('star')}精选推荐</div>
@@ -93,16 +116,92 @@ function hero() {
       <div class="subtitle">${esc(g.subtitle)}</div>
       <p>${esc(g.summary || g.description)}</p>
       <div class="actions">${playButton(g)}<a class="btn" href="${route(g.id)}">查看详情</a></div>
-    </div>${controls}`
-  if (g.banner) $('.art').style.setProperty('--art', 'url("' + $('.art img').src + '")')
-  if (controls) {
-    const go = (i) => {
-      slide = (i + featured.length) % featured.length
-      hero()
+    </div>`
+    if (g.banner)
+      panel
+        .querySelector('.art')
+        .style.setProperty('--art', 'url("' + panel.querySelector('img').src + '")')
+    box.prepend(panel)
+  }
+  draw()
+  if (featured.length < 2) return
+  box.insertAdjacentHTML(
+    'beforeend',
+    `<div class="controls">
+    <div class="dots">${featured.map((item, i) => `<button aria-label="推荐游戏 ${i + 1} · ${esc(item.title)}" aria-pressed="${i === slide}"></button>`).join('')}</div>
+    <button class="round autoplay"></button>${arrow('left', '上一个推荐')}${arrow('right', '下一个推荐')}</div>`,
+  )
+  const toggle = $('.autoplay'),
+    dots = [...box.querySelectorAll('.dots button')]
+  let next,
+    hovering = false,
+    visible = false
+  function schedule() {
+    clearTimeout(next)
+    if (
+      paused ||
+      hovering ||
+      !visible ||
+      document.hidden ||
+      (box.matches(':focus-within') && document.activeElement.matches(':focus-visible'))
+    )
+      return
+    next = setTimeout(() => go(slide + 1), 6000)
+  }
+  function go(i) {
+    const index = (i + featured.length) % featured.length
+    if (index !== slide) {
+      slide = index
+      draw()
+      dots.forEach((dot, k) => dot.setAttribute('aria-pressed', k === slide))
+      const dot = dots[slide],
+        row = dot.parentElement
+      row.scrollLeft = dot.offsetLeft - row.offsetLeft - (row.clientWidth - dot.offsetWidth) / 2
     }
-    $('.left').onclick = () => go(slide - 1)
-    $('.right').onclick = () => go(slide + 1)
-    document.querySelectorAll('.dots button').forEach((el, i) => (el.onclick = () => go(i)))
+    schedule()
+  }
+  function updateToggle() {
+    toggle.innerHTML = icon(paused ? 'play' : 'pause')
+    toggle.title = paused ? '开启自动轮播' : '暂停自动轮播'
+    toggle.setAttribute('aria-label', toggle.title)
+    schedule()
+  }
+  toggle.onclick = () => {
+    paused = !paused
+    updateToggle()
+  }
+  updateToggle()
+  box.querySelector('.left').onclick = () => go(slide - 1)
+  box.querySelector('.right').onclick = () => go(slide + 1)
+  dots.forEach((dot, i) => (dot.onclick = () => go(i)))
+  box.onpointerenter = (e) => {
+    hovering = e.pointerType === 'mouse'
+    schedule()
+  }
+  box.onpointerleave = () => {
+    hovering = false
+    schedule()
+  }
+  box.onfocusin = schedule
+  box.onfocusout = () => queueMicrotask(schedule)
+  box.onkeydown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    go(slide + (e.key === 'ArrowRight' ? 1 : -1))
+    if (!box.contains(document.activeElement) || e.target.closest('.slide'))
+      dots[slide].focus({ preventScroll: true })
+  }
+  swipe(box, (delta) => go(slide + delta))
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    schedule()
+  })
+  observer.observe(box)
+  document.addEventListener('visibilitychange', schedule)
+  cleanup = () => {
+    observer.disconnect()
+    clearTimeout(next)
+    document.removeEventListener('visibilitychange', schedule)
   }
 }
 function catalog(category, query) {
@@ -125,6 +224,37 @@ function catalog(category, query) {
     ${home ? `<a href="${categoryURL('最新')}">查看全部 ${icon('right')}</a>` : ''}</div>${cards(list)}</section>`
   if (home && featured.length) hero()
 }
+function fold(id, text) {
+  return `<div class="fold"><div class="excerpt" id="${id}"><p>${esc(text)}</p></div>
+    <button class="more" aria-controls="${id}" aria-expanded="false" hidden><span>展开全文</span>${icon('right')}</button></div>`
+}
+function setupFolds() {
+  const observer = new ResizeObserver((entries) => {
+    for (const { target, contentRect } of entries) {
+      const box = target.parentElement,
+        button = box.nextElementSibling
+      const height = parseFloat(getComputedStyle(target).lineHeight) * 3
+      const overflow = contentRect.height > height + 1
+      box.style.setProperty('--limit', height + 'px')
+      box.style.setProperty('--full', Math.ceil(contentRect.height) + 'px')
+      button.hidden = !overflow
+      box.classList.toggle('clipped', overflow)
+    }
+  })
+  for (const button of document.querySelectorAll('.more')) {
+    const box = button.previousElementSibling
+    observer.observe(box.firstElementChild)
+    button.onclick = () => {
+      box.classList.add('toggled')
+      const open = box.classList.toggle('open')
+      button.setAttribute('aria-expanded', open)
+      button.querySelector('span').textContent = open ? '收起' : '展开全文'
+      if (!open && box.getBoundingClientRect().top < 0)
+        box.parentElement.previousElementSibling.scrollIntoView({ block: 'start' })
+    }
+  }
+  cleanup = () => observer.disconnect()
+}
 function detail(g) {
   const shots = [g.cover, ...(g.screenshots || [])].map((file) => asset(g, file))
   main.innerHTML = `<a class="back" href="#/">${icon('back')}返回首页</a>
@@ -138,7 +268,7 @@ function detail(g) {
         <h1>${esc(g.title)}</h1><div class="subtitle">${esc(g.subtitle)}</div>
         <div class="tags">${g.tags.map((t) => '<span>' + esc(t) + '</span>').join('')}</div>
       </div></div>
-      <h2>游戏介绍</h2><p>${esc(g.description)}</p>
+      <h2>游戏介绍</h2>${fold('description', g.description)}
       <div class="actions">${playButton(g)}<button class="btn share">${icon('share')}分享</button></div>
       <div class="resources">
         <div>${icon('link')}游戏链接<button class="copylink">复制链接</button></div>
@@ -146,17 +276,40 @@ function detail(g) {
       </div>
     </section>
   </div>
-  ${g.prompt ? `<section class="prompt"><div class="heading"><h2>${icon('star')}AI 创作提示词</h2><button>${icon('copy')}复制</button></div><p>${esc(g.prompt)}</p></section>` : ''}`
+  ${g.prompt ? `<section class="prompt"><div class="heading"><h2>${icon('star')}AI 创作提示词</h2><button>${icon('copy')}复制</button></div>${fold('prompt', g.prompt)}</section>` : ''}`
+  setupFolds()
+  const thumbs = [...document.querySelectorAll('.thumbs button')]
   let current = 0
   function select(i) {
     current = (i + shots.length) % shots.length
-    $('.screen img').src = shots[current]
-    if ($('.viewer img')) $('.viewer img').src = shots[current]
-    document
-      .querySelectorAll('.thumbs button')
-      .forEach((b, k) => b.setAttribute('aria-pressed', k === current))
+    for (const img of document.querySelectorAll('.screen img, .viewer img')) {
+      img.src = shots[current]
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        img.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: 230 })
+    }
+    thumbs.forEach((b, k) => b.setAttribute('aria-pressed', k === current))
+    const thumb = thumbs[current],
+      row = thumb.parentElement
+    row.scrollLeft = thumb.offsetLeft - (row.clientWidth - thumb.offsetWidth) / 2
   }
-  document.querySelectorAll('.thumbs button').forEach((b, i) => (b.onclick = () => select(i)))
+  thumbs.forEach((b, i) => (b.onclick = () => select(i)))
+  if (thumbs.length) {
+    swipe($('.screen'), (delta) => select(current + delta))
+    $('.gallery').onkeydown = (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+      e.preventDefault()
+      select(current + (e.key === 'ArrowRight' ? 1 : -1))
+      if (e.target.closest('.thumbs')) thumbs[current].focus({ preventScroll: true })
+    }
+    if (shots.length > 4) {
+      $('.screen').insertAdjacentHTML(
+        'afterend',
+        arrow('left', '上一张截图') + arrow('right', '下一张截图'),
+      )
+      $('.gallery .left').onclick = () => select(current - 1)
+      $('.gallery .right').onclick = () => select(current + 1)
+    }
+  }
   $('.screen').onclick = () => {
     showDialog(
       `<img src="${shots[current]}" alt="游戏截图">` +
@@ -164,16 +317,21 @@ function detail(g) {
       'viewer',
     )
     if (shots.length > 1) {
-      $('.left').onclick = () => select(current - 1)
-      $('.right').onclick = () => select(current + 1)
+      dialog.querySelector('.left').onclick = () => select(current - 1)
+      dialog.querySelector('.right').onclick = () => select(current + 1)
+      swipe(dialog, (delta) => select(current + delta))
     }
   }
   dialog.onkeydown = (e) => {
-    if (dialog.classList.contains('viewer') && ['ArrowLeft', 'ArrowRight'].includes(e.key))
+    if (
+      thumbs.length &&
+      dialog.classList.contains('viewer') &&
+      ['ArrowLeft', 'ArrowRight'].includes(e.key)
+    )
       select(current + (e.key === 'ArrowRight' ? 1 : -1))
   }
   $('.copylink').onclick = () => copy(g.url || base + play(g))
-  if (g.prompt) $('.prompt button').onclick = () => copy(g.prompt)
+  if (g.prompt) $('.prompt .heading button').onclick = () => copy(g.prompt)
   $('.share').onclick = async () => {
     const url = base + route(g.id)
     if (navigator.share) {
@@ -203,7 +361,13 @@ function player(g) {
   }
 }
 function render() {
+  cleanup?.()
+  cleanup = null
   dialog.close()
+  dialog.replaceChildren()
+  dialog.className = ''
+  dialog.onkeydown = null
+  dialog.ontouchstart = dialog.ontouchend = null
   const [, type, raw = ''] = location.hash.split('/')
   let value = ''
   try {

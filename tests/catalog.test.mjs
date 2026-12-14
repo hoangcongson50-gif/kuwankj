@@ -60,6 +60,8 @@ test('目录上传和可下载的 ZIP', (t) => {
   for (const f of data.getAll('pages')) f.content = Buffer.from(f.name)
   save(data, dir)
   assert.equal(catalog(dir)[0].project, 'source.zip')
+  assert.equal(catalog(dir, true)[0].playCount, 2)
+  assert.equal(catalog(dir)[0].playCount, undefined)
   const zip = unzipSync(bundle(path.join(dir, 'demo', 'play')))
   assert.equal(Buffer.from(zip['media/main.js']).toString(), 'main.js')
 })

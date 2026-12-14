@@ -36,7 +36,9 @@ a {
   transition:
     color 0.18s,
     background 0.18s,
-    border-color 0.18s;
+    border-color 0.18s,
+    box-shadow 0.24s,
+    transform 0.22s cubic-bezier(0.2, 0.75, 0.3, 1);
 }
 a {
   color: inherit;
@@ -127,7 +129,7 @@ nav .active {
   font-weight: 700;
   color: white;
 }
-.active:after {
+nav a:after {
   content: '';
   background: var(--mint);
   height: 0.21rem;
@@ -136,8 +138,16 @@ nav .active {
   left: -10%;
   width: 120%;
   border-radius: 1rem;
+  transform: scaleX(0);
+  transition: transform 0.26s ease;
+}
+nav a.active:after {
+  transform: scaleX(1);
 }
 .search {
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
   margin-left: auto;
   width: 18.4rem;
   height: 2.8rem;
@@ -158,6 +168,7 @@ nav .active {
 }
 .search:focus-within {
   border-color: var(--mint);
+  box-shadow: 0 0 0 3px #69f1df12;
 }
 .search input::placeholder {
   color: #b6b6ba;
@@ -181,6 +192,21 @@ nav .active {
   margin-top: 0.95rem;
   border-radius: 1.32rem;
   background: linear-gradient(110deg, #11161b, #1d343f);
+}
+.slide {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  align-items: inherit;
+  animation: appear 0.6s ease both;
+}
+.slide.leaving {
+  z-index: -1;
+  animation: disappear 0.55s ease both;
+}
+.slide:not(.leaving) .intro {
+  animation: reveal 0.5s ease both;
 }
 .art {
   position: absolute;
@@ -248,6 +274,18 @@ h3 {
   margin: 1rem 0 0.43rem;
   letter-spacing: 0.06em;
   text-shadow: 0 0.15rem 0.45rem #0004;
+}
+.intro h1,
+.intro .subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.intro .subtitle {
+  letter-spacing: 0.49em;
+}
+.intro p {
+  overflow-wrap: anywhere;
 }
 .subtitle {
   font:
@@ -318,10 +356,18 @@ h3 {
   height: 2.35rem;
   font-size: 1.08rem;
 }
+.autoplay svg {
+  width: 1em;
+}
+.controls .round {
+  background: #10162266;
+  backdrop-filter: blur(8px);
+}
 .dots {
   margin-right: 0.55rem;
   max-width: 20rem;
   overflow: auto;
+  scrollbar-width: none;
 }
 .dots button {
   padding: 0.8rem 0.25rem;
@@ -333,6 +379,9 @@ h3 {
   background: #fff5;
   width: 1.35rem;
   height: 0.35rem;
+  transition:
+    width 0.4s,
+    background 0.3s;
 }
 .dots [aria-pressed='true']:before {
   background: var(--mint);
@@ -394,6 +443,35 @@ h2 {
   gap: 3rem;
   margin: 0 0.15rem 0 0.05rem;
 }
+.gallery {
+  position: relative;
+  min-width: 0;
+  align-self: start;
+}
+.gallery > .round {
+  position: absolute;
+  top: 39%;
+  transform: translateY(-50%);
+  width: 2.8rem;
+  height: 2.8rem;
+  border-color: #ffffff54;
+  background: #10161bc9;
+  backdrop-filter: blur(8px);
+}
+.gallery .left {
+  left: 0.85rem;
+}
+.gallery .right {
+  right: 0.85rem;
+}
+.gallery > .round:hover {
+  border-color: var(--mint);
+}
+.screen,
+.viewer,
+.hero {
+  touch-action: pan-y pinch-zoom;
+}
 .screen {
   position: relative;
   display: block;
@@ -417,20 +495,40 @@ h2 {
   font-size: 1.27rem;
 }
 .thumbs {
+  position: relative;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
   margin-top: 1.15rem;
   display: flex;
   gap: 0.85rem;
   overflow: auto;
 }
 .thumbs button {
+  opacity: 0.75;
+  transition: opacity 0.25s;
   flex: 0 0 calc((100% - 2.55rem) / 4);
   border-radius: 0.92rem;
   overflow: hidden;
   aspect-ratio: 1.67;
 }
 .thumbs [aria-pressed='true'] {
+  opacity: 1;
   outline: 0.25rem solid var(--mint);
   outline-offset: -0.25rem;
+}
+.thumbs button:hover,
+.thumbs button:focus-visible {
+  opacity: 1;
+}
+.info,
+.identity > div {
+  min-width: 0;
+}
+.identity > img {
+  flex-shrink: 0;
+}
+.tags span {
+  overflow-wrap: anywhere;
 }
 .identity {
   gap: 1.55rem;
@@ -455,7 +553,7 @@ h2 {
   margin-top: 1.05rem;
 }
 .tags span {
-  padding: 0.28rem 1.24rem;
+  padding: 0.28rem 0.88rem;
   background: #ffffff18;
   border: 1px solid #ffffff25;
   border-radius: 0.64rem;
@@ -546,8 +644,49 @@ h2 {
   margin: 0 0 1rem;
 }
 .prompt p {
-  margin-left: 0.75rem;
   font-size: 1.25rem;
+}
+.prompt .fold {
+  margin-left: 0.75rem;
+}
+.fold {
+  overflow-anchor: none;
+}
+.excerpt {
+  overflow: hidden;
+  max-height: var(--limit, 7rem);
+}
+.excerpt.toggled {
+  transition: max-height 0.34s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+.excerpt.open {
+  max-height: var(--full);
+}
+.excerpt.clipped:not(.open) {
+  mask-image: linear-gradient(black 62%, #0009);
+}
+.fold .more:not([hidden]) {
+  display: flex;
+  align-items: center;
+  color: var(--mint);
+  gap: 0.35rem;
+  font-size: 1.13rem;
+  padding: 0.6rem 0 0.2rem;
+}
+.more svg {
+  width: 1em;
+  transform: rotate(90deg);
+  transition: transform 0.28s;
+}
+.more[aria-expanded='true'] svg {
+  transform: rotate(-90deg);
+}
+.info h2,
+.prompt .heading {
+  scroll-margin: 1.5rem;
+}
+.info:has(.more:not([hidden])) .actions {
+  margin-block: 1.25rem 1.65rem;
 }
 .empty {
   display: grid;
@@ -560,6 +699,13 @@ h2 {
   color: var(--mint);
 }
 dialog {
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 0.2s,
+    transform 0.24s,
+    display 0.24s allow-discrete,
+    overlay 0.24s allow-discrete;
   background: #1c222a;
   color: white;
   border: 0;
@@ -568,6 +714,28 @@ dialog {
 }
 dialog::backdrop {
   background: #05070aee;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    display 0.24s allow-discrete,
+    overlay 0.24s allow-discrete;
+}
+dialog[open],
+dialog[open]::backdrop {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+body:has(dialog[open]) {
+  overflow: hidden;
 }
 dialog textarea {
   margin-top: 1rem;
@@ -581,6 +749,7 @@ dialog textarea {
   background: transparent;
 }
 .viewer img {
+  height: auto;
   object-fit: contain;
   max-height: 92vh;
 }
@@ -606,6 +775,7 @@ dialog .right {
   right: 10px;
 }
 #toast:not(:empty) {
+  animation: appear 0.18s ease-out;
   position: fixed;
   bottom: 6vh;
   left: 50%;
@@ -685,7 +855,7 @@ iframe {
   }
   .detail {
     gap: 2rem;
-    grid-template-columns: 1.6fr 1fr;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
   .identity > img {
     width: 7vw;
@@ -753,6 +923,7 @@ iframe {
   }
   .hero {
     margin: 0;
+    min-height: 24rem;
   }
   .intro {
     max-width: 65%;
@@ -832,12 +1003,12 @@ iframe {
       linear-gradient(90deg, #10161b66, transparent);
   }
   .intro {
-    padding: 11rem 1.65rem 5.2rem;
+    padding: 0 1.65rem 5.2rem;
     max-width: 100%;
     width: 100%;
   }
   .intro h1 {
-    font-size: 3.35rem;
+    font-size: min(3.35rem, 9vw);
     margin: 0.5rem 0;
   }
   .intro p {
@@ -849,6 +1020,7 @@ iframe {
   }
   .intro .btn {
     flex: 1;
+    min-width: 0;
     height: 3.65rem;
   }
   .subtitle {
@@ -862,6 +1034,9 @@ iframe {
   .dots {
     margin-right: auto;
     max-width: 55%;
+  }
+  .intro .subtitle {
+    letter-spacing: 0.25em;
   }
   h2 {
     font-size: 1.85rem;
@@ -927,7 +1102,99 @@ iframe {
     gap: 0.6rem;
     font-size: 1.14rem;
   }
-  .prompt p {
+  .prompt .fold {
     margin: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes disappear {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.detail,
+.prompt,
+.library,
+.back,
+.playerbar {
+  animation: reveal 0.32s ease-out;
+}
+.card {
+  animation: reveal 0.36s ease-out backwards;
+}
+.card:nth-child(2) {
+  animation-delay: 0.045s;
+}
+.card:nth-child(3) {
+  animation-delay: 0.09s;
+}
+.btn svg,
+.back svg,
+.heading a svg,
+.screen span {
+  transition: transform 0.25s;
+}
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-4px);
+  }
+  .btn:hover,
+  .primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .primary:hover:not(:disabled) {
+    box-shadow: 0 6px 24px #40e6cd24;
+  }
+  .btn:hover svg,
+  .heading a:hover svg {
+    transform: translateX(2px);
+  }
+  .back:hover svg {
+    transform: translateX(-3px);
+  }
+  .screen:hover span {
+    transform: scale(1.08);
+  }
+  .controls .round:hover {
+    background: #182c31cc;
+  }
+}
+.btn:active,
+.card:active,
+button:not(:disabled, .screen, .gallery > .round):active {
+  transform: scale(0.97);
+  transition-duration: 0.09s;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .slide.leaving {
+    display: none;
   }
 }

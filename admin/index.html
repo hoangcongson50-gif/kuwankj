@@ -86,7 +86,7 @@
               name="featured"
               type="number"
               min="0"
-              placeholder="数字越小越靠前，留空不推荐"
+              placeholder="从 1 开始，留空或 0 不推荐"
           /></label>
           <label class="full"
             >一句话简介<input name="summary" placeholder="显示在推荐横幅中" maxlength="90"
@@ -104,19 +104,49 @@
         </div>
         <label id="url">游戏链接<input name="url" type="url" placeholder="https://" /></label>
         <div id="local">
-          <p>上传单个 HTML 或选择网页游戏的构建目录。目录根部需有 index.html，只上传可公开的文件。</p>
-          <div class="fields">
-            <label>单个网页<input id="single" type="file" accept=".html,.htm" /></label>
-            <label>完整目录<input id="directory" type="file" webkitdirectory multiple /></label>
+          <div id="existing" hidden>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z" />
+              <path d="m9 13 2 2 4-4" />
+            </svg>
+            <div>
+              <strong id="file-count"></strong
+              ><small>入口为 play/index.html，已保存到本机，无需重复上传。</small>
+            </div>
+            <a id="try-game" target="_blank" rel="noopener">试玩 ↗</a>
           </div>
-          <p id="existing"></p>
-          <label><input type="checkbox" name="bundle" />自动打包站内游戏供下载</label>
+          <details id="replace">
+            <summary>手动替换游戏文件（可选）</summary>
+            <p>
+              任选一种方式上传可直接运行的网页。完整目录的根目录需有 index.html。Arena
+              源码请使用「导入游戏 ZIP」。
+            </p>
+            <div class="fields">
+              <label>单个网页<input id="single" type="file" accept=".html,.htm" /></label>
+              <label>完整目录<input id="directory" type="file" webkitdirectory multiple /></label>
+            </div>
+          </details>
+          <div id="pending" hidden role="status">
+            <span></span><button type="button">取消选择</button>
+          </div>
         </div>
-        <h3>项目文件</h3>
-        <label
-          >供玩家下载的项目 ZIP（可选，优先于自动打包）<input type="file" name="project" accept=".zip"
-        /></label>
-        <label id="project"><input type="checkbox" name="remove-project" />移除当前 ZIP</label>
+        <details id="downloads">
+          <summary>玩家下载（可选）<small></small></summary>
+          <p>这里的文件会随游戏公开，供玩家下载。在线游玩无需设置。</p>
+          <label id="bundle"><input type="checkbox" name="bundle" />自动打包可运行的网页</label>
+          <label
+            >供玩家下载的项目 ZIP（可选，优先于自动打包）<input type="file" name="project" accept=".zip"
+          /></label>
+          <label id="project"><input type="checkbox" name="remove-project" />移除当前 ZIP</label>
+        </details>
         <footer>
           <label><input name="hidden" type="checkbox" />暂时下架</label>
           <output role="status"></output>

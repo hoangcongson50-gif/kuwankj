@@ -10,6 +10,7 @@ const media = {
 let games = [],
   current = {},
   previews = [],
+  savedFields = '',
   dirty = false
 for (const [key, name] of Object.entries(media)) {
   $('#media').insertAdjacentHTML(
@@ -64,6 +65,18 @@ function mode() {
   $('#url').hidden = local
   field('url').required = !local
   field('url').disabled = local
+  $('#bundle').hidden = !local
+  const zip = field('project').files.length || (current.project && !field('remove-project').checked)
+  field('bundle').disabled = !local || !!zip
+  $('#downloads small').textContent = zip
+    ? '项目 ZIP'
+    : local && field('bundle').checked
+      ? '网页包'
+      : '未开启'
+  const count = $('#single').files.length + $('#directory').files.length
+  $('#pending').hidden = !count
+  $('#pending span').textContent =
+    '已选择 ' + count + ' 个文件，保存后将' + (current.entry ? '替换当前游戏。' : '作为游戏本体。')
 }
 function edit(g = {}) {
   if (dirty && !confirm('放弃未保存的修改？')) return
@@ -91,10 +104,17 @@ function edit(g = {}) {
   field('cover').required = !g.cover
   field('bundle').checked = !!g.bundle
   $('#project').hidden = !g.project
-  $('#existing').textContent = g.entry ? '当前入口　' + g.entry + '，重新上传会替换整个游戏目录。' : ''
+  $('#existing').hidden = !g.entry
+  $('#file-count').textContent = '完整目录 · ' + (g.playCount ? g.playCount + ' 个文件' : '已保存')
+  $('#try-game').hidden = !!g.hidden
+  $('#try-game').href = '/#/play/' + g.id
+  $('#replace').open = !g.entry
+  $('#replace summary').textContent = g.entry ? '手动替换游戏文件（可选）' : '上传游戏文件'
+  $('#downloads').open = false
   Object.keys(media).forEach(pictures)
   list()
   mode()
+  savedFields = snapshot()
   if (innerWidth <= 820) form.scrollIntoView()
   else window.scrollTo(0, 0)
 }
@@ -107,10 +127,28 @@ $('#create').onclick = () => edit()
 $('#filter').oninput = list
 $('#single').onchange = () => ($('#directory').value = '')
 $('#directory').onchange = () => ($('#single').value = '')
-form.onchange = mode
-form.oninput = () => {
-  dirty = true
+function snapshot() {
+  return JSON.stringify(
+    Array.from(form.querySelectorAll('input, textarea'), (el) =>
+      el.type === 'file'
+        ? el.files.length
+        : ['radio', 'checkbox'].includes(el.type)
+          ? el.checked
+          : el.value,
+    ),
+  )
+}
+function changes() {
+  mode()
+  dirty = snapshot() !== savedFields
   showPlan()
+}
+form.onchange = changes
+form.oninput = changes
+$('#pending button').onclick = () => {
+  $('#single').value = $('#directory').value = ''
+  $('#replace').open = !current.entry
+  changes()
 }
 window.onbeforeunload = (e) => {
   if (dirty || busy) e.preventDefault()
@@ -121,6 +159,13 @@ function status(text, error = false) {
 }
 form.onsubmit = async (e) => {
   e.preventDefault()
+  if (
+    current.entry &&
+    field('mode').value === 'local' &&
+    !$('#pending').hidden &&
+    !confirm('要用所选文件替换《' + current.title + '》当前的游戏目录吗？原目录中的所有文件将被替换。')
+  )
+    return
   const submit = $('footer button')
   submit.disabled = true
   setBusy(true)
@@ -299,7 +344,9 @@ function showPlan() {
   publishButton.textContent = plan?.retry ? '重试推送' : '一键发布'
   $('#release').classList.toggle('ready', !!count && !dirty)
   $('#release-title').textContent = dirty
-    ? '修改后请先保存到本机'
+    ? field('mode').value === 'local' && !$('#pending').hidden
+      ? '已选择新的游戏文件，请先保存或取消选择'
+      : '修改后请先保存到本机'
     : !plan
       ? '检查发布状态…'
       : !count
