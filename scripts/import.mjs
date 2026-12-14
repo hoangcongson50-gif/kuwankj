@@ -75,8 +75,10 @@ export async function importGame(data, { filename = '', id = '', replace = '' } 
       const type = (entry.externalFileAttributes >>> 16) & 0xf000
       if ((type && type !== 0x8000 && type !== 0x4000) || entry.isEncrypted())
         throw Error('不支持加密文件或链接：' + name)
-      safeFile(name.replace(/\/$/, ''))
-      if (name.endsWith('/')) continue
+      if (name.endsWith('/')) {
+        safeFile(name.slice(0, -1))
+        continue
+      }
       const key = name.normalize().toLowerCase()
       if (keys.has(key)) throw Error('压缩包中有重复文件：' + name)
       keys.add(key)
@@ -85,11 +87,27 @@ export async function importGame(data, { filename = '', id = '', replace = '' } 
         throw Error('解压后总大小不能超过 250 MiB，单个文件须小于 100 MiB')
       entries.set(name, entry)
     }
-    // A game can contain its own play/.../game.json; only the outer manifest is used.
+    // Arena exports the whole source tree. Only read the dedicated release folder
+    // when present, even if the development project has its own game.json.
+    const releases = [...entries.keys()].filter((name) =>
+      /(?:^|\/)coolplay\/[^/]+\/game\.json$/.test(name),
+    )
+    if (releases.length > 1) throw Error('一次只能导入一款游戏，项目中有多个上架目录')
+    if (releases.length) {
+      const folder = safeFile(releases[0]).slice(0, -'game.json'.length)
+      for (const name of entries.keys()) {
+        if (!name.startsWith(folder)) entries.delete(name)
+      }
+    }
     const manifests = [...entries.keys()]
       .filter((n) => /(^|\/)game\.json$/.test(n))
       .sort((a, b) => a.length - b.length)
-    if (!manifests.length) throw Error(invalid)
+    if (!manifests.length) {
+      if ([...entries.keys()].some((name) => /(^|\/)package\.json$/.test(name)))
+        throw Error('仅找到项目源码。请将后台的上架提示词发给 AI，生成上架目录后再点 Download。')
+      throw Error(invalid)
+    }
+    for (const name of entries.keys()) safeFile(name)
     const manifest = manifests[0],
       prefix = manifest.slice(0, -'game.json'.length)
     if (manifests.slice(1).some((name) => !name.startsWith(prefix + 'play/')))

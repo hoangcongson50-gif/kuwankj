@@ -54,6 +54,30 @@ test('导入 3 种目录布局并跳过未引用文件', async (t) => {
   }
   assert.equal(catalog(dir).length, 3)
 })
+test('Arena 项目只导入 coolplay 中的网页和素材，保留源码包在站点之外', async (t) => {
+  const dir = root(t)
+  const data = Buffer.from(
+    zipSync({
+      'project/.gitignore': Buffer.from('dist'),
+      'project/package.json': Buffer.from('{}'),
+      'project/src/App.tsx': Buffer.from('export default function App() {}'),
+      'project/src/game.json': Buffer.from('{}'),
+      'project/index.html': Buffer.from('<script src="/src/main.tsx"></script>'),
+      'project/coolplay/sky-hop/game.json': Buffer.from(
+        JSON.stringify({ ...manifest, screenshots: [] }),
+      ),
+      'project/coolplay/sky-hop/cover.webp': Buffer.from('cover'),
+      'project/coolplay/sky-hop/play/index.html': Buffer.from('<script src="./assets/app.js"></script>'),
+      'project/coolplay/sky-hop/play/assets/app.js': Buffer.from('window.ready=true'),
+    }),
+  )
+  const result = await importGame(data, { filename: 'arena.zip' }, dir)
+  assert.equal(result.id, 'sky-hop')
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'sky-hop')).sort(), ['cover.webp', 'game.json', 'play'])
+  assert.ok(fs.existsSync(path.join(dir, 'sky-hop/play/assets/app.js')))
+  assert.equal(catalog(dir)[0].entry, 'play/index.html')
+  await assert.rejects(importGame(zip('coolplay/sky-hop/', { 'play/.env': 'bad' }), {}, dir))
+})
 test('ID 冲突时等待确认，替换失败不影响原版，成功有备份', async (t) => {
   const dir = root(t)
   const data = zip('test/')

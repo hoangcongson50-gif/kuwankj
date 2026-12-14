@@ -162,18 +162,23 @@ const zone = $('#dropzone')
 const publishButton = $('#publish')
 const message = $('#deploy')
 $('#copy-instructions').onclick = async () => {
-  const prompt = `请将刚做好的游戏导出成可下载的酷玩空间 ZIP 游戏包，无需登录 GitHub 或推送。
-只打包这一款游戏，ZIP 内保留一个英文小写游戏 ID 目录，用连字符分词。
-目录内必须有 game.json、横版 cover.webp、play/index.html 和 play/ 下的全部运行资源。用相对路径，确保能在子目录和不带 allow-same-origin 的 iframe 中运行。请尽量附上 icon.webp、实际游戏截图和原始 AI 创作提示词。
-game.json 示例（按实际内容替换，日期用今天，所有文件名须匹配，无素材的可选字段请删除）
+  const prompt = `请直接在当前 Arena 项目中为这款游戏准备「酷玩空间」上架文件。我会自己点击右上角 Download 下载整个项目。无需创建 ZIP、提供下载链接或推送 GitHub。
+
+保留原有源码和预览功能。在项目根目录新建 coolplay/<游戏ID>/，ID 用小写英文和连字符，例如 aerial-etude。请把以下文件实际写入项目文件树，确保下载时能一起带走。
+
+1. play/index.html 和全部运行资源。若使用 React、Vite 或 TypeScript，请将编译后的静态网页输出到 play/，资源使用相对路径。网页须可在子目录独立运行，无需开发服务器。
+2. 横版封面 cover.webp（建议 2:1）、方形图标 icon.webp 和 2～4 张真实游玩截图。无法截图时请说明，勿虚构图片或引用不存在的文件。
+3. game.json。按实际游戏填写下方示例，保留原始创作提示词，删除缺少素材的可选字段，文件路径相对于 game.json。
+
 {"title":"游戏名称","subtitle":"English Title","summary":"一句话介绍","description":"玩法和操作说明","tags":["2D","小游戏"],"date":"${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}","cover":"cover.webp","icon":"icon.webp","screenshots":["shot1.webp","shot2.webp"],"prompt":"创作提示词","entry":"play/index.html","bundle":true}
-不要包含 .git、node_modules、密钥或个人资料。ZIP 不超过 100 MiB，解压后不超过 250 MiB。测试完成后请提供 ZIP 下载。`
+
+请检查 play/index.html 能在不带 allow-same-origin 的 iframe 中启动，存储不可用时仍能游玩。完成后告诉我生成的目录、测试结果和未完成项即可。`
   try {
     await navigator.clipboard.writeText(prompt)
     $('#copy-instructions').textContent = '已复制，可粘贴给 AI'
-    setTimeout(() => ($('#copy-instructions').textContent = '复制给 AI 的打包提示词'), 2500)
+    setTimeout(() => ($('#copy-instructions').textContent = '复制给 AI 的上架提示词'), 2500)
   } catch {
-    window.prompt('请手动复制打包提示词', prompt)
+    window.prompt('请手动复制上架提示词', prompt)
   }
 }
 function setBusy(value) {
