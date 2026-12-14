@@ -10,6 +10,8 @@
     "test:preview": "npm run build && node tests/preview.mjs"
   },
   "dependencies": {
+    "@fontsource/lilita-one": "5.3.1",
+    "@fontsource/nunito": "5.3.1",
     "clsx": "^2.1.1",
     "enhanced-resolve": "^5.27.2",
     "esbuild-wasm": "^0.28.2",

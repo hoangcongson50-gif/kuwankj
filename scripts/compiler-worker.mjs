@@ -158,6 +158,30 @@ async function build(input) {
     const plugin = {
       name: 'coolplay',
       setup(api) {
+        // Resolve only bundled font stylesheets and their own binary files.
+        api.onResolve({ filter: /^@fontsource\// }, ({ path: spec }) => {
+          const match = /^@fontsource\/(lilita-one|nunito)(?:\/([a-z0-9-]+\.css))?$/.exec(spec)
+          if (!match) throw Error('尚未内置字体 ' + spec + '，请改用系统字体或项目内的字体文件。')
+          const [, family, sheet = 'index.css'] = match
+          return { namespace: 'font', path: family + '/' + sheet }
+        })
+        api.onResolve({ filter: /.*/, namespace: 'font' }, ({ path: spec, importer }) => {
+          if (!/^\.\/files\/[a-z0-9-]+\.woff2?$/.test(spec)) throw Error('无效的字体文件 ' + spec)
+          return { namespace: 'font', path: posix.join(posix.dirname(importer), spec) }
+        })
+        api.onLoad({ filter: /.*/, namespace: 'font' }, ({ path: file }) => {
+          const family = file.split('/')[0]
+          const target = path.join(modules, '@fontsource', file)
+          if (!fs.existsSync(target)) throw Error('未安装对应的字体或字重 ' + file)
+          const css = file.endsWith('.css')
+          if (css) {
+            output.set(
+              'licenses/' + family + '.txt',
+              fs.readFileSync(path.join(modules, '@fontsource', family, 'LICENSE')),
+            )
+          }
+          return { contents: fs.readFileSync(target), loader: css ? 'css' : 'file' }
+        })
         api.onResolve({ filter: /.*/ }, (args) => {
           const spec = args.path
           if (external.test(spec)) {

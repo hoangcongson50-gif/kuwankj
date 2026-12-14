@@ -46,6 +46,7 @@ coolplay/
 本机 Node.js 24 的独立进程用 WebAssembly 读取虚拟项目，生成 `play/`。编译过程使用本站锁定的依赖版本，不安装来包依赖、不执行项目脚本或配置文件。进程限制文件权限，120 秒超时，编译失败不会替换旧游戏。该机制不提供虚拟机级隔离。试玩时浏览器会执行游戏代码，请只导入可信来源。
 
 - 支持标准 HTML、JS、TS、React JSX/TSX、常用 Tailwind 4 类名、`@/` 指向 src 的别名、相对导入的图片及 public 静态文件。支持的库包括 React、React DOM、Three.js、Matter.js、Howler、Zustand、Lucide React、clsx 和 tailwind-merge。静态资源尽量用相对路径或模块导入。
+- 内置 Fontsource 的 Lilita One 和 Nunito，支持直接导入 `@fontsource/lilita-one` 或指定字重，如 `@fontsource/nunito/600.css`。编译时将字体文件和许可文本一起放入 `play/`。其他字体请随项目提供字体文件并在 CSS 中使用相对路径。
 - 需要自定义 Vite 插件、服务器、特殊环境变量或其他依赖的游戏请使用预编译包或在线链接。请实际试玩确认画面、资源和交互正常。
 - 勾选源码下载时，发布会将完整原包作为 `project.zip` 写入公开仓库，包含开发文件和素材。请先检查其中没有私人信息或密钥。可以在表单中移除 ZIP 并保存，再发布。运行所需的网页和资源始终会公开。
 

@@ -28,6 +28,7 @@ const types = {
   wav: 'audio/wav',
   mp4: 'video/mp4',
   woff2: 'font/woff2',
+  woff: 'font/woff',
 }
 // Serve local games from a separate origin, including when opened in a new tab.
 const player = http.createServer((req, res) => serve(req, res, true))

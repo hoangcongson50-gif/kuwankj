@@ -183,3 +183,28 @@ test('原生 HTML 项目可使用 coolplay/game.json，保留内联脚本和资�
   assert.equal(result.id, 'sky-hop')
   assert.match(fs.readFileSync(path.join(dir, 'sky-hop/play/index.html'), 'utf8'), /window.ready=true/)
 })
+
+test('从 TSX 导入 Fontsource 字体，输出 CSS、字体文件及授权文本', async (t) => {
+  const dir = root(t)
+  const data = arena({
+    'src/main.tsx':
+      'import "@fontsource/lilita-one"; import "@fontsource/nunito/600.css"; import "@fontsource/nunito/800.css";',
+  })
+  const { id } = await importGame(data, {}, dir)
+  const play = path.join(dir, id, 'play')
+  const css = fs.readFileSync(path.join(play, 'app0.css'), 'utf8')
+  for (const font of ['lilita-one-latin-400', 'nunito-latin-600', 'nunito-latin-800'])
+    assert.ok(css.includes(font))
+  for (const [, asset] of css.matchAll(/url\("(\.\/assets\/[^"]+\.woff2?)"\)/g))
+    assert.ok(fs.statSync(path.join(play, asset)).size > 0)
+  for (const family of ['lilita-one', 'nunito'])
+    assert.ok(fs.existsSync(path.join(play, 'licenses', family + '.txt')))
+  await assert.rejects(
+    importGame(
+      arena({ 'src/main.tsx': 'import "@fontsource/nunito/../other.css"' }),
+      { replace: id },
+      dir,
+    ),
+    /尚未内置字体/,
+  )
+})
