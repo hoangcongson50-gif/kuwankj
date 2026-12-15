@@ -1,15 +1,15 @@
 {
   "carousel": [
+    "slime-bounce-basketball",
     "aerial-etude",
     "skinwalker-hunt",
     "flesh-protocol",
-    "urban-flesh-catastrophe",
     "pleasant-goat-gray-fog"
   ],
   "recommended": [
+    "slime-bounce-basketball",
     "aerial-etude",
     "skinwalker-hunt2",
-    "flesh-protocol",
-    "urban-flesh-catastrophe"
+    "flesh-protocol"
   ]
 }
