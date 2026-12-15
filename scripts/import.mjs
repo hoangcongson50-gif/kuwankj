@@ -105,8 +105,10 @@ export async function importGame(
       const type = (entry.externalFileAttributes >>> 16) & 0xf000
       if ((type && type !== 0x8000 && type !== 0x4000) || entry.isEncrypted())
         throw Error('不支持加密文件或链接：' + name)
+      // Directory records are optional ZIP metadata. Only validated files create
+      // folders, so an explicit .shots/ must behave like an implicit one.
       if (name.endsWith('/')) {
-        safeFile(name.slice(0, -1))
+        if (entry.uncompressedSize) throw Error('ZIP 目录条目异常：' + name)
         continue
       }
       const key = name.normalize().toLowerCase()

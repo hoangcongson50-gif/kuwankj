@@ -198,9 +198,21 @@ test('缺少上架资料可导入临时信息，默认不上传原包', async (t
 test('拒绝危险源码路径、敏感原包、未知依赖及编译错误，不写入半成品', async (t) => {
   const dir = root(t)
   await assert.rejects(importGame(arena({ '.env': 'secret' }), { shareSource: true }, dir), /不宜公开/)
+  await assert.rejects(
+    importGame(arena({ '.shots/': '', '.shots/.env': 'secret' }), { shareSource: true }, dir),
+    /不宜公开/,
+  )
   await assert.rejects(importGame(arena({ 'src/main.tsx': 'import "../../file"' }), {}, dir), /项目外/)
   await assert.rejects(importGame(arena({ 'src/main.tsx': 'const a = ;' }), {}, dir))
   assert.deepEqual(fs.readdirSync(dir), [])
+})
+test('Arena 的隐藏截图目录不参与编译，保留正式截图', async (t) => {
+  const dir = root(t)
+  const data = arena({ '.shots/': '', '.shots/gen29.png': 'draft', 'src/.cache/': '' })
+  const { id } = await importGame(data, {}, dir)
+  assert.ok(fs.existsSync(path.join(dir, id, 'play/index.html')))
+  assert.equal(fs.readFileSync(path.join(dir, id, '截图/一.png'), 'utf8'), 'test screenshot')
+  assert.ok(!fs.readdirSync(path.join(dir, id), { recursive: true }).some((p) => p.includes('.shots')))
 })
 test('原生 HTML 项目可使用 coolplay/game.json，保留内联脚本和资源', async (t) => {
   const dir = root(t)
