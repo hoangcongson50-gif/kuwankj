@@ -137,6 +137,32 @@ function arena(extra = {}, prefix = 'arena/') {
     ),
   )
 }
+test('上架文案中的未转义引号可恢复，保留换行、原文和已转义引号', async (t) => {
+  const dir = root(t)
+  const description = '第一行\n村长说"不要回头"，继续前进。'
+  const prompt = '保留"原文"'
+  const json = JSON.stringify({ ...manifest, id: 'sky-hop', description, prompt }, null, 2)
+  const malformed = json.replace('\\"不要回头\\"', '"不要回头"')
+  const data = arena({ 'coolplay/game.json': malformed })
+  const result = await importGame(data, {}, dir)
+  assert.equal(result.repairedQuotes, true)
+  const [g] = catalog(dir)
+  assert.equal(g.description, description)
+  assert.equal(g.prompt, prompt)
+  assert.equal(g.project, undefined)
+  const valid = await importGame(zip('valid/', { 'game.json': json }), { id: 'valid' }, dir)
+  assert.equal(valid.repairedQuotes, undefined)
+})
+test('拒绝损坏编码、路径中的引号和歧义 JSON，不写入游戏', async (t) => {
+  const dir = root(t)
+  const from = (value) => importGame(zip('invalid/', { 'game.json': value }), {}, dir)
+  await assert.rejects(from(Buffer.from([0xff, 0x80])), /编码错误/)
+  const raw = JSON.stringify(manifest, null, 2)
+  await assert.rejects(from(raw.replace('cover.webp', 'a"b".webp')), /格式错误/)
+  await assert.rejects(from(raw.replace('测试', 'a"b"c"d"')), /格式错误/)
+  await assert.rejects(from(raw.replace('测试', 'a"b')), /格式错误/)
+  assert.deepEqual(fs.readdirSync(dir), [])
+})
 test('源码编译忽略上传的构建脚本，处理 React、TSX、Tailwind、别名及静态资源', async (t) => {
   const dir = root(t)
   const data = arena()

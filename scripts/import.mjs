@@ -17,13 +17,38 @@ async function read(zip, entry) {
   return buf
 }
 
-function metadata(data) {
-  let g
+function parseManifest(data, report) {
+  let text
   try {
-    g = JSON.parse(data.toString('utf8').replace(/^\uFEFF/, ''))
+    text = new TextDecoder('utf-8', { fatal: true }).decode(data)
   } catch {
-    throw Error('game.json 不是有效的 UTF-8 JSON 文件')
+    throw Error('game.json 编码错误，请将文件另存为 UTF-8。')
   }
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    // Only repair one unescaped quoted phrase on a standalone prose field.
+    // Never guess delimiters in paths, IDs, arrays or object structure.
+    const phrase =
+      /^([ \t]*"(?:description|summary|prompt)"[ \t]*:[ \t]*"(?:[^"\\\r\n]|\\.)*)"([\p{L}\p{M}\p{N} ·_-]{1,100})"((?:[^"\\\r\n]|\\.)*"[ \t]*,?[ \t]*)$/gmu
+    const fixed = text.replace(phrase, '$1\\"$2\\"$3')
+    if (fixed !== text) {
+      try {
+        const result = JSON.parse(fixed)
+        report.repairedQuotes = true
+        return result
+      } catch {
+        // Report the original error position so it matches the uploaded file.
+      }
+    }
+    const at = error.message.match(/line (\d+) column (\d+)/)
+    const where = at ? '第 ' + at[1] + ' 行第 ' + at[2] + ' 列' : ''
+    throw Error('game.json ' + where + '格式错误，请检查双引号、逗号和换行符。')
+  }
+}
+
+function metadata(data, report = {}) {
+  const g = parseManifest(data, report)
   if (!g || typeof g !== 'object' || Array.isArray(g)) throw Error(invalid)
   for (const key of [
     'id',
@@ -139,7 +164,8 @@ export async function importGame(
       throw Error('一次只能导入一款游戏，请分别打包')
     const config = entries.get(manifest)
     if (config.uncompressedSize > MiB) throw Error('game.json 超过 1 MiB')
-    const g = metadata(await read(zip, config))
+    const report = {}
+    const g = metadata(await read(zip, config), report)
     const folder = prefix.split('/').at(-2)
     const stem = path
       .basename(filename)
@@ -182,7 +208,13 @@ export async function importGame(
       },
       true,
     )
-    return { id, replaced: exists, count: selected.size + 1, skipped: entries.size - selected.size - 1 }
+    return {
+      id,
+      replaced: exists,
+      count: selected.size + 1,
+      skipped: entries.size - selected.size - 1,
+      ...report,
+    }
   } finally {
     zip.close()
   }
@@ -203,9 +235,10 @@ async function importSource(zip, entries, prefix, original, options, root) {
   if (entry.uncompressedSize > 16 * MiB || manifest?.uncompressedSize > MiB)
     throw Error('入口 HTML 或上架信息过大')
   const html = await read(zip, entry)
+  const report = {}
   let g
   if (manifest) {
-    g = metadata(await read(zip, manifest))
+    g = metadata(await read(zip, manifest), report)
     if (g.url || g.project || g.entry !== 'play/index.html')
       throw Error('源码上架只需描述游戏和素材，请删除 url、project 与自定义 entry')
   } else {
@@ -283,5 +316,6 @@ async function importSource(zip, entries, prefix, original, options, root) {
     elapsedMs: Math.round(performance.now() - start),
     fallback,
     shared: share,
+    ...report,
   }
 }

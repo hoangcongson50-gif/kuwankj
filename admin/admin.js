@@ -232,7 +232,7 @@ $('#copy-instructions').onclick = async () => {
 
 {"id":"my-game","title":"游戏名称","subtitle":"English Title","summary":"一句话介绍","description":"玩法和操作说明","tags":["2D","小游戏"],"date":"${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}","cover":"cover.webp","icon":"icon.webp","banner":"banner.webp","screenshots":["screenshots/01.webp","screenshots/02.webp"],"prompt":"创作提示词"}
 
-请核对文件名及大小写，完成后列出生成的文件和缺少的素材即可。`
+请用 JSON.stringify 或等效工具生成 UTF-8 格式的 game.json，确保正文中的英文双引号和换行符已转义，并重新读取文件验证 JSON 能解析。请核对文件名及大小写，完成后列出生成的文件和缺少的素材即可。`
   try {
     await navigator.clipboard.writeText(prompt)
     $('#copy-instructions').textContent = '已复制，可粘贴给 AI'
@@ -321,6 +321,7 @@ async function importZip(file) {
       result.count +
       ' 个文件。' +
       (result.compiled ? '编译用时 ' + (result.compileMs / 1000).toFixed(2) + ' 秒。' : '') +
+      (result.repairedQuotes ? '已修正上架文案中未转义的双引号，原 ZIP 保持不变。' : '') +
       (result.fallback ? '未找到上架资料，已使用临时封面。请补充介绍、分类和图片。' : '') +
       (result.shared ? '已保留原始源码 ZIP。' : '') +
       (result.skipped ? '已跳过 ' + result.skipped + ' 个未引用的文件。' : '') +
