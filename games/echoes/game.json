@@ -20,5 +20,6 @@
     "portal.webp"
   ],
   "entry": "play/index.html",
-  "bundle": true
+  "bundle": true,
+  "hidden": true
 }
