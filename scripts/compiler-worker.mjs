@@ -15,6 +15,7 @@ const allowed = new Set([
   'clsx',
   'tailwind-merge',
   'three',
+  'postprocessing',
   'lucide-react',
   'zustand',
   'howler',

@@ -210,6 +210,27 @@ test('原生 HTML 项目可使用 coolplay/game.json，保留内联脚本和资�
   assert.match(fs.readFileSync(path.join(dir, 'sky-hop/play/index.html'), 'utf8'), /window.ready=true/)
 })
 
+test('从 TSX 离线打包 Three.js 与 postprocessing 后期效果', async (t) => {
+  const dir = root(t)
+  const data = arena({
+    'src/main.tsx': `
+      import { Scene, PerspectiveCamera } from 'three'
+      import { EffectComposer, RenderPass, BloomEffect, EffectPass } from 'postprocessing'
+      window.createEffects = renderer => {
+        const camera = new PerspectiveCamera()
+        const composer = new EffectComposer(renderer)
+        composer.addPass(new RenderPass(new Scene(), camera))
+        composer.addPass(new EffectPass(camera, new BloomEffect()))
+        return composer
+      }
+    `,
+  })
+  const { id } = await importGame(data, {}, dir)
+  const js = fs.readFileSync(path.join(dir, id, 'play/app0.js'), 'utf8')
+  assert.match(js, /window\.createEffects/)
+  assert.doesNotMatch(js, /from\s*["'](?:three|postprocessing)["']/)
+})
+
 test('从 TSX 导入 Fontsource 字体，输出 CSS、字体文件及授权文本', async (t) => {
   const dir = root(t)
   const data = arena({
