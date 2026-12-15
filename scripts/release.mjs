@@ -4,6 +4,10 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { validId, files } from './catalog.mjs'
+import { homeId, homeFile, homepage } from './homepage.mjs'
+
+const target = (id) => (id === homeId ? homeFile : 'games/' + id)
+const subject = (id) => (id === homeId ? '更新酷玩空间首页轮播与推荐' : '发布酷玩空间游戏 ' + id)
 
 const run = promisify(execFile)
 const clean = (message) => message.replace(/https?:\/\/\S+@/gi, 'https://').slice(-900)
@@ -24,10 +28,11 @@ export function publisher(cwd = process.cwd()) {
     }
   }
   async function preview(id) {
-    if (typeof id !== 'string' || !validId(id)) throw Error('无效的游戏 ID')
-    const dir = 'games/' + id
+    if (id !== homeId && (typeof id !== 'string' || !validId(id))) throw Error('无效的游戏 ID')
+    const dir = target(id)
     const absolute = path.join(cwd, dir)
-    if (!fs.existsSync(path.join(absolute, 'game.json')) || fs.lstatSync(absolute).isSymbolicLink())
+    if (id === homeId) homepage(cwd)
+    else if (!fs.existsSync(path.join(absolute, 'game.json')) || fs.lstatSync(absolute).isSymbolicLink())
       throw Error('请先将游戏保存到本机')
     const branch = await git('branch', '--show-current')
     if (!['main', 'master'].includes(branch)) throw Error('请在 main 或 master 分支发布')
@@ -40,7 +45,7 @@ export function publisher(cwd = process.cwd()) {
     const remote = await git('rev-parse', '--verify', upstream).catch(() => {
       throw Error('请先完成首次部署')
     })
-    const title = '发布酷玩空间游戏 ' + id
+    const title = subject(id)
     let retry = false
     if ((await git('rev-list', '--count', upstream + '..HEAD')) !== '0') {
       // Only retry a single failed push created by this button for this exact game.
@@ -49,7 +54,7 @@ export function publisher(cwd = process.cwd()) {
         (await git('show', '-s', '--format=%s', head)) !== title ||
         (await git('diff', '--name-only', remote, head, '--', '.', ':(exclude)' + dir))
       )
-        throw Error('本机有未推送的提交，请先重试对应游戏的发布或检查 Git 分支。')
+        throw Error('本机有未推送的提交，请先重试对应游戏或首页设置的发布，或检查 Git 分支。')
       retry = true
     }
     const changes = (await git('status', '--porcelain=v1', '--no-renames', '-uall', '--', dir))
@@ -62,7 +67,8 @@ export function publisher(cwd = process.cwd()) {
     const hash = createHash('sha256').update(JSON.stringify({ branch, origin, changes, previous }))
     for (const line of changes) {
       const name = line.slice(3)
-      if (!name.startsWith(dir + '/')) throw Error('文件路径不受支持：' + name)
+      if (id === homeId ? name !== homeFile : !name.startsWith(dir + '/'))
+        throw Error('文件路径不受支持：' + name)
       const file = path.join(cwd, name)
       if (fs.existsSync(file)) {
         if (!fs.lstatSync(file).isFile()) throw Error('只允许发布普通文件')
@@ -74,12 +80,12 @@ export function publisher(cwd = process.cwd()) {
 
   async function publish(id, stamp) {
     const before = await preview(id)
-    if (!before.changes.length) throw Error('这款游戏没有待发布的改动')
+    if (!before.changes.length) throw Error('没有待发布的改动')
     if (stamp !== before.stamp) throw Error('文件已变化，请刷新并核对后发布')
     const branch = before.branch
-    const dir = 'games/' + id
+    const dir = target(id)
     if (await git('diff', '--cached', '--name-only', '--', dir))
-      throw Error('此游戏已有暂存的 Git 更改，请先检查暂存区。')
+      throw Error('已有暂存的 Git 更改，请先检查暂存区。')
     await git('fetch', '--no-tags', 'origin', branch)
     const remote = 'origin/' + branch
     if ((await git('rev-list', '--count', 'HEAD..' + remote)) !== '0') {
@@ -88,7 +94,7 @@ export function publisher(cwd = process.cwd()) {
         (await git('rev-list', '--count', remote + '..HEAD')) !== '0' ||
         (await git('diff', '--name-only', 'HEAD', remote, '--', dir))
       )
-        throw Error('远程也有这款游戏的更新或分支已分叉。请先合并改动，未覆盖任何远程文件。')
+        throw Error('远程也有相同文件的更新或分支已分叉。请先合并改动，未覆盖任何远程文件。')
       if (await git('diff', '--name-only', 'HEAD', remote, '--', '.', ':(exclude)games'))
         throw Error('远程网站程序有更新。请先同步项目并重启后台，再发布游戏。')
       await git('merge', '--ff-only', '--no-overwrite-ignore', remote)
@@ -96,7 +102,15 @@ export function publisher(cwd = process.cwd()) {
     const plan = await preview(id)
     if (plan.stamp !== stamp) throw Error('提交状态已变化，请刷新页面确认。')
     if (!plan.changes.length) throw Error('没有需要推送的更改')
-    files(path.join(cwd, dir))
+    if (id === homeId) {
+      const tracked = new Set(
+        (await git('ls-tree', '-r', '--name-only', remote, '--', 'games')).split('\n'),
+      )
+      const missing = [...new Set(Object.values(homepage(cwd)).flat())].filter(
+        (key) => !tracked.has('games/' + key + '/game.json'),
+      )
+      if (missing.length) throw Error('请先发布以下游戏，或从首页名单移除后重试：' + missing.join('、'))
+    } else files(path.join(cwd, dir))
     if (await git('ls-files', '-o', '-i', '--exclude-standard', '--', dir))
       throw Error('游戏目录中存在 Git 忽略的文件，请先清理或调整文件名。')
     try {
@@ -108,7 +122,7 @@ export function publisher(cwd = process.cwd()) {
     if (await git('status', '--porcelain', '--', dir)) {
       if (plan.retry) throw Error('上次推送尚未完成且文件再次变更，请先在 Git 中同步。')
       await git('add', '--intent-to-add', '--', dir)
-      await git('commit', '--only', '-m', '发布酷玩空间游戏 ' + id, '--', dir)
+      await git('commit', '--only', '-m', subject(id), '--', dir)
     }
     const sha = await git('rev-parse', 'HEAD')
     const ready = await preview(id)

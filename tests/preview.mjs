@@ -26,6 +26,20 @@ try {
     await page.waitForSelector('.library')
     assert.equal(await page.locator('.admin-link').count(), 0)
     assert.equal(await page.evaluate(() => document.body.scrollWidth), width)
+    const ids = (selector) =>
+      page
+        .locator(selector + ' .card')
+        .evaluateAll((cards) => cards.map((card) => card.hash.split('/').pop()))
+    const picks = games
+      .filter((g) => g.recommended)
+      .sort((a, b) => a.recommended - b.recommended)
+      .map((g) => g.id)
+    assert.equal(await page.textContent('nav .active'), '首页')
+    assert.deepEqual(await ids('.picks'), picks)
+    assert.deepEqual(
+      await ids('.recent'),
+      games.slice(0, 6).map((g) => g.id),
+    )
     if (await page.locator('.autoplay').count()) {
       const selected = page.locator('.dots [aria-pressed="true"]')
       const first = await selected.getAttribute('aria-label')
@@ -34,6 +48,16 @@ try {
       await page.click('.hero .left')
       assert.equal(await selected.getAttribute('aria-label'), first)
     }
+    await page.getByRole('link', { name: '推荐', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('nav .active')?.textContent === '推荐')
+    assert.equal(await page.locator('.hero').count(), 0)
+    assert.deepEqual(await ids('.library'), picks)
+    await page.getByRole('link', { name: '最新', exact: true }).click()
+    await page.waitForFunction(() => document.querySelector('nav .active')?.textContent === '最新')
+    assert.deepEqual(
+      await ids('.library'),
+      games.map((g) => g.id),
+    )
     for (const g of games.slice(0, 6)) {
       await page.goto(root + '#/game/' + g.id)
       await page.waitForFunction((title) => document.querySelector('h1')?.textContent === title, g.title)

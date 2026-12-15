@@ -35,12 +35,13 @@ const playButton = (g) =>
   `<a class="btn primary" href="${esc(play(g))}" ${g.url ? 'target="_blank" rel="noopener"' : ''}>${icon('play')}立即游玩</a>`
 const arrow = (direction, label) =>
   `<button class="round ${direction}" aria-label="${label}">${icon(direction)}</button>`
-const categories = ['推荐', '最新', '小游戏', '3D', '2D', '恐怖', '像素']
-const categoryURL = (c) => (c === '推荐' ? '#/' : '#/list/' + encodeURIComponent(c))
+const categories = ['首页', '推荐', '最新', '小游戏', '3D', '2D', '恐怖', '像素']
+const categoryURL = (c) => (c === '首页' ? '#/' : '#/list/' + encodeURIComponent(c))
 $('nav').innerHTML = categories.map((c) => `<a href="${categoryURL(c)}">${c}</a>`).join('')
 $('.search span').innerHTML = icon('search')
 let games = [],
   featured = [],
+  recommended = [],
   slide = 0,
   paused = matchMedia('(prefers-reduced-motion: reduce)').matches,
   cleanup,
@@ -69,16 +70,17 @@ function showDialog(content, kind = '') {
 dialog.onclick = (e) => {
   if (e.target === dialog && dialog.classList.contains('viewer')) dialog.close()
 }
-function cards(list) {
+function cards(list, dates = false) {
   return list.length
     ? `<div class="grid">${list
         .map(
           (g) => `<a class="card" href="${route(g.id)}">
-    <div><img src="${asset(g, g.cover)}" alt="" loading="lazy"></div>
-    <h3>${esc(g.title)}</h3><p>${esc(g.tags.slice(0, 2).join('  ·  '))}</p></a>`,
+    <div><img src="${asset(g, g.cover)}" alt="" loading="lazy"><span class="card-arrow">${icon('right')}</span></div>
+    <section><h3>${esc(g.title)}</h3><p>${esc(g.tags.slice(0, 2).join('  ·  '))}</p>
+    ${dates ? `<time>${esc(g.date.slice(0, 10).replaceAll('-', '.'))}</time>` : ''}</section></a>`,
         )
         .join('')}</div>`
-    : '<div class="empty">暂无匹配的游戏<a href="#/">回到推荐</a></div>'
+    : '<div class="empty">暂无匹配的游戏<a href="#/">返回首页</a></div>'
 }
 function swipe(element, move) {
   let start
@@ -107,7 +109,7 @@ function hero() {
       setTimeout(() => old.remove(), 600)
     }
     const panel = document.createElement('div')
-    panel.className = 'slide'
+    panel.className = 'slide' + (Array.from(g.title).length > 7 ? ' long-title' : '')
     panel.innerHTML = `
     <a href="${route(g.id)}" class="art ${g.banner ? 'panorama' : ''}" aria-label="查看${esc(g.title)}详情"><img src="${asset(g, g.banner || g.cover)}" alt=""></a>
     <div class="intro">
@@ -204,8 +206,52 @@ function hero() {
     document.removeEventListener('visibilitychange', schedule)
   }
 }
+function shelf(category, list) {
+  if (!list.length) return ''
+  const picks = category === '推荐'
+  return `<section class="library ${picks ? 'picks' : 'recent'}">
+    <div class="heading"><h2>${picks ? '推荐' : '最新游戏'}</h2>
+    <div class="shelf-actions"><a href="${categoryURL(category)}">查看全部 ${icon('right')}</a>
+    ${picks ? `<div class="rail-controls" hidden>${arrow('left', '上一组推荐')}${arrow('right', '下一组推荐')}</div>` : ''}</div></div>
+    ${cards(list, !picks)}</section>`
+}
+function setupRail() {
+  const row = $('.picks .grid')
+  if (!row) return
+  const buttons = $('.rail-controls')
+  const left = buttons.querySelector('.left'),
+    right = buttons.querySelector('.right')
+  function update() {
+    buttons.hidden = row.scrollWidth <= row.clientWidth + 1
+    left.disabled = row.scrollLeft < 1
+    right.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1
+  }
+  function move(direction) {
+    const step =
+      row.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap)
+    row.scrollBy({ left: direction * step * Math.max(1, Math.round(row.clientWidth / step)) })
+  }
+  left.onclick = () => move(-1)
+  right.onclick = () => move(1)
+  row.onscroll = update
+  const observer = new ResizeObserver(update)
+  observer.observe(row)
+  const stopHero = cleanup
+  cleanup = () => {
+    observer.disconnect()
+    stopHero?.()
+  }
+}
 function catalog(category, query) {
-  const home = category === '推荐' && !query
+  if (category === '首页' && !query && games.length) {
+    main.innerHTML =
+      (featured.length ? '<section class="hero" aria-label="精选推荐"></section>' : '') +
+      shelf('推荐', recommended) +
+      shelf('最新', games.slice(0, 6))
+    if (featured.length) hero()
+    setupRail()
+    return
+  }
   const list = query
     ? games.filter((g) =>
         [g.title, g.subtitle, ...g.tags, g.summary]
@@ -213,16 +259,13 @@ function catalog(category, query) {
           .toLowerCase()
           .includes(query.toLowerCase()),
       )
-    : home
-      ? games.slice(0, 3)
+    : category === '推荐'
+      ? recommended
       : category === '最新'
         ? games
         : games.filter((g) => g.tags.includes(category))
-  main.innerHTML =
-    (home && featured.length ? '<section class="hero" aria-label="精选推荐"></section>' : '') +
-    `<section class="library"><div class="heading"><h2>${query ? '搜索结果' : home || category === '最新' ? '最新游戏' : esc(category)}</h2>
-    ${home ? `<a href="${categoryURL('最新')}">查看全部 ${icon('right')}</a>` : ''}</div>${cards(list)}</section>`
-  if (home && featured.length) hero()
+  main.innerHTML = `<section class="library"><div class="heading"><h2>${query ? '搜索结果' : category === '最新' ? '最新游戏' : esc(category)}</h2>
+    <small>${list.length} 款游戏</small></div>${cards(list, category === '最新')}</section>`
 }
 function fold(id, text) {
   return `<div class="fold"><div class="excerpt" id="${id}"><p>${esc(text)}</p></div>
@@ -373,7 +416,7 @@ function render() {
   try {
     value = decodeURIComponent(raw)
   } catch {}
-  const category = type === 'list' && categories.includes(value) ? value : '推荐'
+  const category = type === 'list' && categories.includes(value) ? value : '首页'
   const query = type === 'search' ? value : ''
   if (search.value !== query) search.value = query
   document
@@ -383,7 +426,7 @@ function render() {
   document.body.classList.toggle('playing', !!g?.entry && type === 'play')
   document.title = (g ? g.title + ' · ' : '') + '酷玩空间'
   if (type === 'game' || type === 'play') {
-    if (!g) main.innerHTML = '<div class="empty">找不到这款游戏<a href="#/">回到推荐</a></div>'
+    if (!g) main.innerHTML = '<div class="empty">找不到这款游戏<a href="#/">返回首页</a></div>'
     else if (type === 'play' && g.entry) player(g)
     else detail(g)
   } else catalog(category, query)
@@ -402,7 +445,7 @@ try {
   if (!res.ok) throw Error(await res.text())
   games = await res.json()
   featured = games.filter((g) => g.featured).sort((a, b) => a.featured - b.featured)
-  if (!featured.length) featured = games.slice(0, 1)
+  recommended = games.filter((g) => g.recommended).sort((a, b) => a.recommended - b.recommended)
   window.addEventListener('hashchange', render)
   render()
 } catch (e) {

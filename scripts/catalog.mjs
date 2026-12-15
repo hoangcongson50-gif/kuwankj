@@ -58,7 +58,9 @@ export function catalog(root = 'games', all = false) {
       throw Error(id + ' / ' + e.message)
     }
   }
-  return result.sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+  return result.sort(
+    (a, b) => Date.parse(b.date) - Date.parse(a.date) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  )
 }
 export function files(dir) {
   return fs.readdirSync(dir, { recursive: true, withFileTypes: true }).flatMap((f) => {

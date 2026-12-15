@@ -19,6 +19,7 @@
           <h2>游戏管理</h2>
           <button id="create">＋ 新增游戏</button>
         </div>
+        <button id="manage-home">首页设置 <small>轮播与推荐排序</small><span>›</span></button>
         <input hidden id="package" type="file" accept=".zip,application/zip" />
         <button id="dropzone">
           <svg
@@ -81,13 +82,7 @@
           <label>英文副标题<input name="subtitle" placeholder="可选" /></label>
           <label>游戏分类<input name="tags" required placeholder="3D、冒险、解谜" /></label>
           <label>发布日期<input name="date" type="date" required /></label>
-          <label
-            >首页推荐顺序<input
-              name="featured"
-              type="number"
-              min="0"
-              placeholder="从 1 开始，留空或 0 不推荐"
-          /></label>
+          <div>首页展示<button type="button" id="placement"></button></div>
           <label class="full"
             >一句话简介<input name="summary" placeholder="显示在推荐横幅中" maxlength="90"
           /></label>
@@ -154,6 +149,29 @@
         </footer>
       </form>
     </main>
+    <dialog id="arrange" aria-labelledby="home-title">
+      <div class="heading">
+        <h2 id="home-title">首页设置</h2>
+        <button id="exit-home">关闭 ✕</button>
+      </div>
+      <div id="home-tabs">
+        <button data-key="carousel">轮播精选 <span></span></button>
+        <button data-key="recommended">推荐游戏 <span></span></button>
+      </div>
+      <p id="home-note"></p>
+      <div id="home-choices">
+        <select id="home-select" aria-label="选择游戏"></select>
+        <button id="insert-home">＋ 添加</button>
+      </div>
+      <ol id="order"></ol>
+      <small>两栏分别排序，最新游戏按发布日期排列。请先发布新游戏，再发布首页设置。</small>
+      <div id="home-state" role="status"></div>
+      <div class="home-actions">
+        <a href="/" target="_blank" rel="noopener">预览本机 ↗</a>
+        <button id="save-home">保存到本机</button>
+        <button class="primary" id="publish-home">发布首页</button>
+      </div>
+    </dialog>
     <dialog id="resolve">
       <h2>确认游戏 ID</h2>
       <p></p>

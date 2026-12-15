@@ -5,6 +5,7 @@ import { catalog, bundle, safeFile } from './catalog.mjs'
 import { save } from './save.mjs'
 import { importGame } from './import.mjs'
 import { publisher } from './release.mjs'
+import { homepage, saveHomepage, publicCatalog } from './homepage.mjs'
 const releases = publisher()
 let busy = false
 const port = Number(process.env.PORT || 4173)
@@ -52,7 +53,11 @@ async function serve(req, res, runtime) {
     const key = decodeURIComponent(url.pathname.slice(1))
     const play = /^games\/[a-z0-9-]+\/play\//.test(key)
     if (runtime && (!play || req.method !== 'GET')) return send(404, '文件不存在')
-    if (!runtime && req.method === 'POST' && ['api/save', 'api/import', 'api/publish'].includes(key)) {
+    if (
+      !runtime &&
+      req.method === 'POST' &&
+      ['api/save', 'api/import', 'api/publish', 'api/homepage'].includes(key)
+    ) {
       if (req.headers.origin !== 'http://' + host || req.headers['x-editor'] !== 'coolplay')
         return send(403, '请通过管理页面操作')
       if (busy) return send(409, '后台正在处理其他操作，请稍后重试')
@@ -66,6 +71,8 @@ async function serve(req, res, runtime) {
           chunks.push(chunk)
         }
         const body = Buffer.concat(chunks)
+        if (key === 'api/homepage')
+          return send(200, JSON.stringify(saveHomepage(JSON.parse(body.toString('utf8')))), types.json)
         if (key === 'api/publish') {
           const { id, stamp } = JSON.parse(body.toString('utf8'))
           return send(200, JSON.stringify(await releases.publish(id, stamp)), types.json)
@@ -87,8 +94,13 @@ async function serve(req, res, runtime) {
     if (req.method !== 'GET') return send(405, '不支持的请求')
     if (key === 'api/release')
       return send(200, JSON.stringify(await releases.preview(url.searchParams.get('id'))), types.json)
+    if (key === 'api/homepage') return send(200, JSON.stringify(homepage()), types.json)
     if (key === 'api/games' || key === 'catalog.json')
-      return send(200, JSON.stringify(catalog('games', key === 'api/games')), 'application/json')
+      return send(
+        200,
+        JSON.stringify(key === 'api/games' ? catalog('games', true) : publicCatalog()),
+        types.json,
+      )
     if (!key || key === 'index.html') {
       const html = fs
         .readFileSync('site/index.html', 'utf8')

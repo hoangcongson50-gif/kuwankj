@@ -1,6 +1,7 @@
 import fs from 'node:fs'
-import { catalog, bundle, files } from './catalog.mjs'
-const games = catalog()
+import { bundle, files } from './catalog.mjs'
+import { publicCatalog } from './homepage.mjs'
+const games = publicCatalog()
 fs.rmSync('dist', { force: true, recursive: true })
 fs.cpSync('site', 'dist', { recursive: true })
 for (const g of games) {

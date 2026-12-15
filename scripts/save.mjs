@@ -34,7 +34,6 @@ export function save(form, root = 'games') {
     g.tags = get('tags')
       .split(/[，,、\s]+/)
       .filter(Boolean)
-    g.featured = Number(get('featured')) || 0
     g.hidden = form.has('hidden')
     const write = (filename, file) => {
       const dest = path.join(stage, safeFile(filename))

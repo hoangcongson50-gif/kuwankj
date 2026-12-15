@@ -1,3 +1,4 @@
+import { homepageEditor } from './homepage.js'
 const $ = (s) => document.querySelector(s)
 const form = $('form'),
   field = (k) => form.elements.namedItem(k)
@@ -51,7 +52,7 @@ function list() {
     const title = document.createElement('span')
     title.textContent = g.title
     const info = document.createElement('small')
-    info.textContent = g.hidden ? '已下架' : g.url ? '在线链接' : '站内游戏'
+    info.textContent = g.hidden ? '已下架' : home.placement(g.id) || (g.url ? '在线链接' : '站内游戏')
     title.append(info)
     button.append(img, title)
     if (current.id === g.id) button.className = 'current'
@@ -90,7 +91,8 @@ function edit(g = {}) {
   $('#title').textContent = g.id ? '编辑游戏' : '新增游戏'
   $('#preview').hidden = !g.id || !!g.hidden
   $('#preview').href = '/#/game/' + g.id
-  for (const key of ['title', 'subtitle', 'summary', 'description', 'id', 'prompt', 'url', 'featured'])
+  updatePlacement()
+  for (const key of ['title', 'subtitle', 'summary', 'description', 'id', 'prompt', 'url'])
     field(key).value = g[key] || ''
   field('tags').value = g.tags?.join('、') || ''
   const today = new Date()
@@ -122,7 +124,22 @@ async function load() {
   const res = await fetch('/api/games')
   if (!res.ok) throw Error(await res.text())
   games = await res.json()
+  await home.load()
 }
+function updatePlacement() {
+  $('#placement').textContent = current.id
+    ? (home.placement(current.id) || '暂未加入') + '　调整 ›'
+    : '保存游戏后可设置'
+  $('#placement').disabled = !current.id
+}
+const home = homepageEditor(
+  request,
+  () => games,
+  () => {
+    list()
+    updatePlacement()
+  },
+)
 $('#create').onclick = () => edit()
 $('#filter').oninput = list
 $('#single').onchange = () => ($('#directory').value = '')
@@ -151,7 +168,7 @@ $('#pending button').onclick = () => {
   changes()
 }
 window.onbeforeunload = (e) => {
-  if (dirty || busy) e.preventDefault()
+  if (dirty || busy || home.pending()) e.preventDefault()
 }
 function status(text, error = false) {
   $('output').textContent = text
