@@ -44,9 +44,9 @@
         <div id="import-status" role="status"></div>
         <input id="filter" type="search" placeholder="查找游戏" aria-label="查找游戏" />
         <div id="list"></div>
-        <p>导入后先在本机试玩。发布只提交选中游戏的目录，包含下架内容。请确认文件可以公开。</p>
+        <p>发布会同步当前游戏和首页设置的改动。其他游戏不会一起提交，请确认文件可以公开。</p>
       </aside>
-      <form>
+      <form novalidate>
         <div class="heading">
           <h2 id="title">新增游戏</h2>
           <a id="preview" target="_blank" rel="noopener">查看详情 ↗</a>
@@ -164,13 +164,9 @@
         <button id="insert-home">＋ 添加</button>
       </div>
       <ol id="order"></ol>
-      <small>两栏分别排序，最新游戏按发布日期排列。请先发布新游戏，再发布首页设置。</small>
+      <small>两栏分别排序，最新游戏按发布日期排列。关闭后可在编辑页统一保存或发布。</small>
       <div id="home-state" role="status"></div>
-      <div class="home-actions">
-        <a href="/" target="_blank" rel="noopener">预览本机 ↗</a>
-        <button id="save-home">保存到本机</button>
-        <button class="primary" id="publish-home">发布首页</button>
-      </div>
+      <a href="/" target="_blank" rel="noopener">预览本机已保存的首页 ↗</a>
     </dialog>
     <dialog id="resolve">
       <h2>确认游戏 ID</h2>

@@ -86,7 +86,8 @@ async function serve(req, res, runtime) {
         }).formData()
         for (const f of form.values())
           if (typeof f !== 'string') f.content = new Uint8Array(await f.arrayBuffer())
-        return send(200, save(form))
+        const home = form.get('homepage')
+        return send(200, save(form, 'games', home ? () => saveHomepage(JSON.parse(home)) : undefined))
       } finally {
         busy = false
       }

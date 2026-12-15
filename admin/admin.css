@@ -458,7 +458,6 @@ main[inert] {
 }
 #home-tabs,
 #home-choices,
-.home-actions,
 #order li {
   display: flex;
   align-items: center;
@@ -482,8 +481,7 @@ main[inert] {
   margin-left: 4px;
 }
 #arrange select,
-#insert-home,
-#save-home {
+#insert-home {
   background: #10161c;
   border: 1px solid #33414c;
   border-radius: 8px;
@@ -546,23 +544,13 @@ main[inert] {
   font-size: 14px;
   line-height: 1.6;
 }
-#home-state:not(.error),
-.home-actions a,
+#home-state,
+#arrange a,
 #insert-home {
   color: var(--mint);
 }
-.home-actions {
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-.home-actions a {
-  margin-right: auto;
-  font-size: 14px;
-}
-#publish-home {
-  min-width: 0;
-  padding: 11px 18px;
-  border-radius: 8px;
+#manage-home.pending small {
+  color: var(--mint);
 }
 @media (max-width: 580px) {
   #arrange {
@@ -580,15 +568,5 @@ main[inert] {
   }
   #order select {
     padding: 5px 1px;
-  }
-  .home-actions {
-    gap: 6px;
-  }
-  .home-actions a {
-    font-size: 12px;
-  }
-  #publish-home,
-  #save-home {
-    padding: 10px 6px;
   }
 }

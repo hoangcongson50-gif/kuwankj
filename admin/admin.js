@@ -80,12 +80,12 @@ function mode() {
     '已选择 ' + count + ' 个文件，保存后将' + (current.entry ? '替换当前游戏。' : '作为游戏本体。')
 }
 function edit(g = {}) {
-  if (dirty && !confirm('放弃未保存的修改？')) return
+  if (dirty && !confirm('放弃当前游戏未保存的修改？其他游戏的首页排序会保留。')) return
   dirty = false
   previews.forEach((url) => URL.revokeObjectURL(url))
   previews = []
+  home.discardNew()
   current = g
-  refreshRelease()
   form.reset()
   $('output').textContent = ''
   $('#title').textContent = g.id ? '编辑游戏' : '新增游戏'
@@ -119,6 +119,7 @@ function edit(g = {}) {
   savedFields = snapshot()
   if (innerWidth <= 820) form.scrollIntoView()
   else window.scrollTo(0, 0)
+  return refreshRelease()
 }
 async function load() {
   const res = await fetch('/api/games')
@@ -127,19 +128,22 @@ async function load() {
   await home.load()
 }
 function updatePlacement() {
-  $('#placement').textContent = current.id
-    ? (home.placement(current.id) || '暂未加入') + '　调整 ›'
-    : '保存游戏后可设置'
-  $('#placement').disabled = !current.id
+  const position = home.placement(current.id || '@new')
+  $('#placement').textContent = (position || '暂未加入') + '　调整 ›'
 }
-const home = homepageEditor(
-  request,
-  () => games,
-  () => {
-    list()
-    updatePlacement()
-  },
-)
+function candidates() {
+  const title = field('title').value.trim()
+  const hidden = field('hidden').checked
+  if (current.id)
+    return games.map((g) => (g.id === current.id ? { ...g, title: title || g.title, hidden } : g))
+  if (!title && !home.placement('@new')) return games
+  return [{ id: '@new', title: title || '新增游戏', hidden }, ...games]
+}
+const home = homepageEditor(request, candidates, () => {
+  list()
+  updatePlacement()
+  showPlan()
+})
 $('#create').onclick = () => edit()
 $('#filter').oninput = list
 $('#single').onchange = () => ($('#directory').value = '')
@@ -174,20 +178,17 @@ function status(text, error = false) {
   $('output').textContent = text
   $('output').className = error ? 'error' : ''
 }
-form.onsubmit = async (e) => {
+form.onsubmit = (e) => {
   e.preventDefault()
-  if (
-    current.entry &&
-    field('mode').value === 'local' &&
-    !$('#pending').hidden &&
-    !confirm('要用所选文件替换《' + current.title + '》当前的游戏目录吗？原目录中的所有文件将被替换。')
-  )
-    return
-  const submit = $('footer button')
-  submit.disabled = true
-  setBusy(true)
-  try {
+  submitChanges(false)
+}
+
+async function saveChanges() {
+  const id = current.id || field('id').value.trim()
+  const homepage = home.payload(id)
+  if (dirty) {
     const data = new FormData(form)
+    if (homepage) data.set('homepage', homepage)
     if (field('mode').value === 'local') {
       const files = [...$('#single').files, ...$('#directory').files]
       const paths = files.map((file) =>
@@ -196,20 +197,67 @@ form.onsubmit = async (e) => {
       data.set('paths', JSON.stringify(paths))
       for (const file of files) data.append('pages', file)
     }
-    status('正在保存…')
     const res = await fetch('/api/save', {
       method: 'POST',
       headers: { 'X-Editor': 'coolplay' },
       body: data,
     })
-    const id = await res.text()
-    if (!res.ok) throw Error(id)
-    dirty = false
+    if (!res.ok) throw Error(await res.text())
+  } else if (homepage) {
+    await request('/api/homepage', homepage)
+  }
+  dirty = false
+  home.accept()
+  await load()
+  await edit(games.find((g) => g.id === id))
+}
+
+async function submitChanges(publish) {
+  if (busy) return
+  const pending = dirty || home.pending()
+  if (plan?.retry && pending) {
+    status('上次提交尚未推送。请先还原本页的新修改，再点「重试推送」。', true)
+    return
+  }
+  if ((dirty || (!current.id && !pending && !publish)) && !form.reportValidity()) return
+  if (
+    dirty &&
+    current.entry &&
+    field('mode').value === 'local' &&
+    !$('#pending').hidden &&
+    !confirm('要用所选文件替换《' + current.title + '》当前的游戏目录吗？原目录中的所有文件将被替换。')
+  )
+    return
+  if (publish && !plan) return
+  const submit = $('footer button')
+  submit.disabled = true
+  setBusy(true)
+  let pushing = false
+  try {
+    if (pending) {
+      status('正在保存…')
+      await saveChanges()
+      status('已保存到本机')
+    }
+    if (!publish) {
+      if (!pending) status('本机已是最新，无需重复保存')
+      return
+    }
+    if (!plan?.changes.length) return
+    const { id, stamp, paths } = plan
+    pushing = true
+    message.className = ''
+    message.textContent = '正在构建并推送' + scopeText(paths) + '…'
+    publishButton.disabled = true
+    const record = await request('/api/publish', JSON.stringify({ id, stamp }))
+    localStorage.setItem('release-' + id, JSON.stringify({ ...record, time: Date.now() }))
     await load()
-    edit(games.find((g) => g.id === id))
-    status('已保存到本机')
+    await edit(games.find((g) => g.id === id))
   } catch (e) {
+    if (pushing) await refreshRelease()
     status(e.message, true)
+    message.className = 'error'
+    message.textContent = e.message
   } finally {
     submit.disabled = false
     setBusy(false)
@@ -355,49 +403,65 @@ zone.ondrop = (e) => {
   importZip(e.dataTransfer.files[0])
 }
 
+function scopeText(paths) {
+  const parts = []
+  if (dirty || paths.some((p) => p.startsWith('games/')))
+    parts.push('《' + (field('title').value.trim() || current.title || '新增游戏') + '》')
+  if (home.pending() || paths.includes('homepage.json')) parts.push('首页设置')
+  return parts.join('和')
+}
 function showPlan() {
   const count = plan?.changes.length || 0
-  $('#source-notice').hidden = !count || current.project !== 'project.zip'
-  publishButton.disabled = dirty || !count
+  const pending = dirty || home.pending()
+  const scope = scopeText(plan?.paths || [])
+  const ready = !!plan && (pending || !!count)
+  const gameChanged = dirty || plan?.paths.some((p) => p.startsWith('games/'))
+  $('#source-notice').hidden =
+    !gameChanged ||
+    !(field('project').files.length || (current.project && !field('remove-project').checked))
+  publishButton.disabled = !ready
   publishButton.textContent = plan?.retry ? '重试推送' : '一键发布'
-  $('#release').classList.toggle('ready', !!count && !dirty)
-  $('#release-title').textContent = dirty
-    ? field('mode').value === 'local' && !$('#pending').hidden
-      ? '已选择新的游戏文件，请先保存或取消选择'
-      : '修改后请先保存到本机'
-    : !plan
-      ? '检查发布状态…'
-      : !count
-        ? '本机没有待发布的改动'
-        : plan.retry
-          ? '上次提交等待推送'
-          : current.hidden
-            ? '将从网站下架'
-            : '已保存，等待发布'
+  $('#release').classList.toggle('ready', ready)
+  $('#release-title').textContent = !plan
+    ? message.classList.contains('error')
+      ? '暂时无法发布'
+      : '检查发布状态…'
+    : !ready
+      ? '本机没有待发布的改动'
+      : plan.retry
+        ? '上次提交等待推送'
+        : (pending ? '未保存，发布时自动保存' : '已保存，等待发布') +
+          (gameChanged && field('hidden').checked ? ' · 将从网站下架' : '')
   $('#release-target').textContent = plan
-    ? (plan.repo || 'origin') + ' · ' + plan.branch + '  /  ' + plan.id
+    ? (plan.repo || 'origin') + ' · ' + plan.branch + (scope ? ' / ' + scope : '')
     : ''
   $('#changes').hidden = !count
-  $('#changes summary').textContent = '查看本次发布的 ' + count + ' 项变更'
+  $('#changes summary').textContent = '查看已保存的 ' + count + ' 项变更'
   $('#changes pre').textContent = plan?.changes.join('\n') || ''
+  if (pending) {
+    clearTimeout(pollTimer)
+    if (plan) message.textContent = ''
+    status('有未保存的修改')
+  } else if ($('output').textContent === '有未保存的修改') status('')
 }
 async function refreshRelease() {
   const seq = ++generation
   clearTimeout(pollTimer)
   plan = null
   $('#changes').open = false
-  $('#release').hidden = !current.id
   message.textContent = ''
   message.className = ''
+  $('#release').hidden = false
   showPlan()
-  if (!current.id) return
   try {
-    const result = await request('/api/release?id=' + encodeURIComponent(current.id))
+    const result = await request('/api/release?id=' + encodeURIComponent(current.id || '@homepage'))
     if (seq !== generation) return
     plan = result
     showPlan()
     const record = JSON.parse(localStorage.getItem('release-' + plan.id) || 'null')
     if (
+      !dirty &&
+      !home.pending() &&
       !plan.changes.length &&
       record &&
       record.repo === plan.repo &&
@@ -439,7 +503,7 @@ async function watchDeployment(record, seq) {
       )
       if (!resp.ok) throw Error()
       const run = (await resp.json()).workflow_runs[0]
-      if (seq !== generation) return
+      if (seq !== generation || dirty || home.pending()) return
       if (!run?.conclusion) {
         if (Date.now() - record.time > 300000) throw Error()
         pollTimer = setTimeout(() => watchDeployment(record, seq), 10000)
@@ -455,37 +519,25 @@ async function watchDeployment(record, seq) {
     if (success) {
       const [owner, name] = repo.split('/')
       link(
-        'https://' + owner + '.github.io/' + name + '/' + (current.hidden ? '' : '#/game/' + id),
+        'https://' +
+          owner +
+          '.github.io/' +
+          name +
+          '/' +
+          (current.hidden || id === '@homepage' || record.paths?.[0] === 'homepage.json'
+            ? ''
+            : '#/game/' + id),
         '打开官网 ↗',
       )
     }
     link(runs + '/runs/' + Number(record.run), '查看记录 ↗')
   } catch {
-    if (seq !== generation) return
+    if (seq !== generation || dirty || home.pending()) return
     message.textContent = '已推送，暂时无法确认部署结果。'
     link(runs, '查看部署记录 ↗')
   }
 }
-publishButton.onclick = async () => {
-  if (!plan || dirty || busy || !plan.changes.length) return
-  setBusy(true)
-  const { id, stamp } = plan
-  message.className = ''
-  message.textContent = '正在同步、构建并推送《' + current.title + '》…'
-  publishButton.disabled = true
-  try {
-    const record = await request('/api/publish', JSON.stringify({ id, stamp }))
-    localStorage.setItem('release-' + id, JSON.stringify({ ...record, time: Date.now() }))
-    await load()
-    edit(games.find((g) => g.id === id))
-  } catch (e) {
-    await refreshRelease()
-    message.className = 'error'
-    message.textContent = e.message
-  } finally {
-    setBusy(false)
-  }
-}
+publishButton.onclick = () => submitChanges(true)
 try {
   await load()
   edit(games[0])

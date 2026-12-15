@@ -15,7 +15,7 @@ function renameFolder(source, destination) {
   }
 }
 
-export function save(form, root = 'games') {
+export function save(form, root = 'games', afterInstall) {
   const get = (k) => String(form.get(k) || '').trim()
   const id = get('id')
   if (!validId(id)) throw Error('请使用小写字母、数字和连字符作为游戏 ID')
@@ -23,7 +23,7 @@ export function save(form, root = 'games') {
   const exists = fs.existsSync(dir)
   if (exists && get('editing') !== id) throw Error('这个 ID 已被使用，请换一个')
   if (!exists && get('editing')) throw Error('找不到原游戏')
-  return installGame(root, id, exists, (stage) => {
+  const prepare = (stage) => {
     if (exists) fs.cpSync(dir, stage, { recursive: true })
     else fs.mkdirSync(stage)
     const g = exists
@@ -80,10 +80,11 @@ export function save(form, root = 'games') {
     }
     g.bundle = !!g.entry && form.has('bundle') && !g.project
     return g
-  })
+  }
+  return installGame(root, id, exists, prepare, false, afterInstall)
 }
 
-export function installGame(root, id, exists, prepare, keepBackup = false) {
+export function installGame(root, id, exists, prepare, keepBackup = false, afterInstall) {
   if (!validId(id)) throw Error('游戏 ID 不正确')
   const dir = path.join(root, id)
   if (exists && fs.lstatSync(dir).isSymbolicLink()) throw Error('不能替换链接目录')
@@ -102,6 +103,12 @@ export function installGame(root, id, exists, prepare, keepBackup = false) {
     if (exists) renameFolder(dir, backup)
     try {
       renameFolder(stage, dir)
+      try {
+        afterInstall?.()
+      } catch (error) {
+        renameFolder(dir, stage)
+        throw error
+      }
       committed = true
     } catch (e) {
       if (exists) renameFolder(backup, dir)

@@ -61,4 +61,21 @@ test('隔离仓库仅推送所选游戏，拒绝旧清单，支持失败重试',
   assert.equal(git('diff', '--name-only', head, published.sha), 'homepage.json')
   assert.equal(git('diff', '--cached', '--name-only'), 'games/other/game.json')
   assert.equal((await preview('demo')).changes.length, 1)
+  write('games/newgame/game.json')
+  write('homepage.json', JSON.stringify({ carousel: ['newgame', 'demo'], recommended: ['demo'] }))
+  const combined = await preview('newgame')
+  assert.deepEqual(combined.paths, ['games/newgame', 'homepage.json'])
+  const batch = await publish('newgame', combined.stamp)
+  assert.equal(git('rev-parse', batch.sha + '^'), published.sha)
+  assert.equal(
+    git('diff', '--name-only', published.sha, batch.sha),
+    'games/newgame/game.json\nhomepage.json',
+  )
+  write('homepage.json', JSON.stringify({ carousel: ['demo', 'newgame'], recommended: [] }))
+  const onlyHome = await preview('newgame')
+  assert.deepEqual(onlyHome.paths, ['homepage.json'])
+  const reordered = await publish('newgame', onlyHome.stamp)
+  assert.equal(git('diff', '--name-only', batch.sha, reordered.sha), 'homepage.json')
+  assert.equal(git('diff', '--cached', '--name-only'), 'games/other/game.json')
+  assert.equal((await preview('demo')).changes.length, 1)
 })

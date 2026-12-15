@@ -1,49 +1,61 @@
-export function homepageEditor(request, games, onSaved) {
+export function homepageEditor(request, games, onChange) {
   const $ = (selector) => document.querySelector(selector)
   const modal = $('#arrange'),
     state = $('#home-state'),
     select = $('#home-select')
-  const save = $('#save-home'),
-    publish = $('#publish-home')
   let saved,
     draft,
-    key = 'carousel',
-    plan,
-    busy = false
-  const changed = () => draft && JSON.stringify(saved) !== JSON.stringify(draft)
+    key = 'carousel'
+  const pending = () => JSON.stringify(saved) !== JSON.stringify(draft)
+  function payload(id) {
+    if (!pending()) return null
+    const settings = structuredClone(draft)
+    for (const ids of Object.values(settings)) {
+      const pos = ids.indexOf('@new')
+      if (pos >= 0) {
+        if (!id) throw Error('请填写新增游戏信息，或先将新增游戏从首页移除。')
+        ids[pos] = id
+      }
+    }
+    return JSON.stringify({ previous: saved, settings })
+  }
+  function discardNew() {
+    if (!draft) return
+    for (const ids of Object.values(draft)) {
+      const pos = ids.indexOf('@new')
+      if (pos >= 0) ids.splice(pos, 1)
+    }
+    summary()
+  }
   const placement = (id) =>
     [
       ['carousel', '轮播'],
       ['recommended', '推荐'],
     ]
       .flatMap(([k, label]) => {
-        const rank = saved[k].indexOf(id) + 1
+        const rank = draft[k].indexOf(id) + 1
         return rank ? [label + ' #' + rank] : []
       })
       .join('  ·  ')
 
   async function load() {
+    if (pending()) return
     saved = await request('/api/homepage')
+    draft = structuredClone(saved)
+    summary()
+  }
+  function summary() {
+    $('#manage-home').classList.toggle('pending', pending())
     $('#manage-home small').textContent =
-      '轮播 ' + saved.carousel.length + '  ·  推荐 ' + saved.recommended.length
+      '轮播 ' +
+      draft.carousel.length +
+      '  ·  推荐 ' +
+      draft.recommended.length +
+      (pending() ? ' · 未保存' : '')
   }
-  function note(text, error = false) {
-    state.className = error ? 'error' : ''
-    state.textContent = text
-  }
-  function controls() {
-    save.disabled = !changed()
-    publish.disabled = !!changed() || !plan?.changes.length
-    publish.textContent = plan?.retry ? '重试推送' : '发布首页'
-    if (changed()) note('顺序有修改，请先保存到本机。')
-    else if (plan)
-      note(
-        plan.retry
-          ? '上次推送未完成，请重试。'
-          : plan.changes.length
-            ? '已保存，等待发布。仅提交首页设置。'
-            : '本机没有待发布的首页改动。',
-      )
+  function accept() {
+    saved = structuredClone(draft)
+    summary()
   }
   function move(index, target) {
     const ids = draft[key]
@@ -64,8 +76,9 @@ export function homepageEditor(request, games, onSaved) {
       (key === 'carousel'
         ? '首页顶部的精选轮播，第一款最先展示。'
         : '轮播下方的推荐区和「推荐」页共用这份名单。') + '选择名次或点击箭头移动，其他游戏自动顺延。'
-    const byId = new Map(games().map((g) => [g.id, g]))
-    const candidates = games().filter((g) => !g.hidden && !ids.includes(g.id))
+    const all = games()
+    const byId = new Map(all.map((g) => [g.id, g]))
+    const candidates = all.filter((g) => !g.hidden && !ids.includes(g.id))
     select.replaceChildren(new Option(candidates.length ? '选择要加入的游戏' : '已添加所有可选游戏', ''))
     for (const g of candidates) select.add(new Option(g.title, g.id))
     select.disabled = !candidates.length
@@ -82,7 +95,8 @@ export function homepageEditor(request, games, onSaved) {
       const name = document.createElement('span')
       name.textContent = (g?.title || id) + (!g ? '（缺失）' : g.hidden ? '（已下架）' : '')
       const img = new Image()
-      if (g) img.src = '/games/' + id + '/' + ((key === 'carousel' && g.banner) || g.cover)
+      if (g?.cover) img.src = '/games/' + id + '/' + ((key === 'carousel' && g.banner) || g.cover)
+      else img.src = '/logo.svg'
       img.alt = ''
       row.append(rank, img, name)
       for (const [symbol, label, target] of [
@@ -102,7 +116,7 @@ export function homepageEditor(request, games, onSaved) {
     })
     order.replaceChildren(...rows)
     if (!ids.length) order.textContent = '尚未添加游戏，保存后首页将隐藏此栏。'
-    controls()
+    state.textContent = pending() ? '已调整，关闭后保留未保存的修改。' : ''
   }
   select.onchange = () => ($('#insert-home').disabled = !select.value)
   $('#insert-home').onclick = () => {
@@ -116,83 +130,18 @@ export function homepageEditor(request, games, onSaved) {
       key = tab.dataset.key
       draw()
     }
-  async function run(task) {
-    if (busy) return
-    busy = true
-    modal.inert = true
-    try {
-      await task()
-    } catch (e) {
-      note(e.message, true)
-    } finally {
-      busy = false
-      modal.inert = false
-    }
-  }
-  async function refresh() {
-    plan = null
-    controls()
-    note('正在检查首页发布状态…')
-    plan = await request('/api/release?id=@homepage')
-    controls()
-  }
-  function open() {
+  function open(tab) {
+    if (!draft) return
+    key = tab
+    draw()
     modal.showModal()
-    run(async () => {
-      note('正在读取首页设置…')
-      await load()
-      onSaved()
-      draft = structuredClone(saved)
-      draw()
-      await refresh()
-    })
   }
-  $('#manage-home').onclick = () => {
-    key = 'carousel'
-    open()
+  $('#manage-home').onclick = () => open('carousel')
+  $('#placement').onclick = () => open('recommended')
+  $('#exit-home').onclick = () => modal.close()
+  modal.onclose = () => {
+    summary()
+    onChange()
   }
-  $('#placement').onclick = () => {
-    key = 'recommended'
-    open()
-  }
-  $('#exit-home').onclick = () => (modal.requestClose ? modal.requestClose() : close())
-  function close() {
-    if (!busy && (!changed() || confirm('放弃未保存的首页调整？'))) {
-      draft = null
-      modal.close()
-    }
-  }
-  modal.oncancel = (e) => {
-    e.preventDefault()
-    close()
-  }
-  save.onclick = () =>
-    run(async () => {
-      saved = await request('/api/homepage', JSON.stringify({ previous: saved, settings: draft }))
-      onSaved()
-      $('#manage-home small').textContent =
-        '轮播 ' + saved.carousel.length + '  ·  推荐 ' + saved.recommended.length
-      await refresh()
-    })
-  publish.onclick = () =>
-    run(async () => {
-      if (!plan || changed() || !plan.changes.length) return
-      note('正在构建并推送首页设置…')
-      let record
-      try {
-        record = await request('/api/publish', JSON.stringify({ id: '@homepage', stamp: plan.stamp }))
-      } finally {
-        await refresh()
-      }
-      note('首页设置已推送，等待 GitHub Pages 部署。')
-      if (record.repo) {
-        const link = document.createElement('a')
-        link.href = 'https://github.com/' + record.repo + '/actions'
-        link.target = '_blank'
-        link.rel = 'noopener'
-        link.textContent = '查看进度 ↗'
-        state.append(link)
-      }
-    })
-  return { load, placement, pending: () => busy || changed() }
+  return { load, placement, pending, payload, accept, discardNew }
 }

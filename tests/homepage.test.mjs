@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import { homepage, saveHomepage, publicCatalog } from '../scripts/homepage.mjs'
+import { save } from '../scripts/save.mjs'
 
 test('首页名单独立保存、去重、拒绝过期修改，最新排序不受调整与旧版重号影响', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coolplay-home-'))
@@ -43,6 +44,22 @@ test('首页名单独立保存、去重、拒绝过期修改，最新排序不�
     ],
   )
   assert.throws(() => saveHomepage({ previous, settings }, root), /其他窗口/)
+  const form = new FormData()
+  for (const [key, value] of Object.entries({
+    id: 'a',
+    editing: 'a',
+    title: '修改名称',
+    tags: '2D',
+    date: '2026-11-14',
+    description: 'game',
+    mode: 'url',
+    url: 'https://example.org/',
+  }))
+    form.set(key, value)
+  const games = path.join(root, 'games')
+  assert.throws(() => save(form, games, () => saveHomepage({ previous, settings }, root)), /其他窗口/)
+  assert.equal(publicCatalog(root).find((g) => g.id === 'a').title, 'a')
+  assert.deepEqual(homepage(root), settings)
   for (const ids of [['a', 'a'], ['foo'], ['../etc']]) {
     assert.throws(() =>
       saveHomepage({ previous: settings, settings: { carousel: ids, recommended: [] } }, root),

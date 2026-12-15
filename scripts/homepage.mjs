@@ -29,7 +29,7 @@ export function homepage(cwd = '.') {
 export function saveHomepage({ previous, settings }, cwd = '.') {
   const current = homepage(cwd)
   if (JSON.stringify(current) !== JSON.stringify(validate(previous)))
-    throw Error('首页设置已在其他窗口更改。请关闭设置，重新打开后再调整。')
+    throw Error('首页设置已在其他窗口更改。请刷新页面后重新调整。')
   const next = validate(settings)
   const visible = new Set(catalog(path.join(cwd, 'games')).map((g) => g.id))
   for (const key of Object.keys(next)) {
