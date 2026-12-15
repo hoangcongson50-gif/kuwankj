@@ -15,5 +15,6 @@
   "cover": "cover.webp",
   "icon": "icon.webp",
   "entry": "play/index.html",
-  "bundle": true
+  "bundle": true,
+  "hidden": true
 }
