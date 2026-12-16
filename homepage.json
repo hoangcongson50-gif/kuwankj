@@ -1,5 +1,6 @@
 {
   "carousel": [
+    "death-valley",
     "slime-bounce-basketball",
     "jelly-hop",
     "aerial-etude",
@@ -8,11 +9,12 @@
     "pleasant-goat-gray-fog"
   ],
   "recommended": [
-    "jelly-hop",
+    "death-valley",
+    "blink-dragon",
     "slime-bounce-basketball",
+    "jelly-hop",
     "aerial-etude",
     "skinwalker-hunt2",
-    "flesh-protocol",
-    "blink-dragon"
+    "flesh-protocol"
   ]
 }
