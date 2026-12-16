@@ -1,14 +1,15 @@
 {
   "carousel": [
     "death-valley",
+    "stickman-climb-3d-block-ascent",
     "slime-bounce-basketball",
     "jelly-hop",
     "aerial-etude",
     "skinwalker-hunt",
-    "flesh-protocol",
-    "pleasant-goat-gray-fog"
+    "flesh-protocol"
   ],
   "recommended": [
+    "stickman-climb-3d-block-ascent",
     "death-valley",
     "blink-dragon",
     "slime-bounce-basketball",
